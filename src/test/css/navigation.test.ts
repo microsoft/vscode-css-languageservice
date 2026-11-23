@@ -340,6 +340,27 @@ suite('CSS - Navigation', () => {
 			);
 		});
 
+		test('color symbols in custom properties', function () {
+			const ls = getCSSLS();
+			// the last declaration of a rule does not need a terminating semicolon
+			assertColorSymbols(ls, ':root { --a: #ff9977; }',
+				{ color: colorFrom256RGB(0xff, 0x99, 0x77), range: newRange(13, 20) }
+			);
+			assertColorSymbols(ls, ':root { --a: #ff9977 }',
+				{ color: colorFrom256RGB(0xff, 0x99, 0x77), range: newRange(13, 20) }
+			);
+			assertColorSymbols(ls, ':root { --a: #ff9977 !important }',
+				{ color: colorFrom256RGB(0xff, 0x99, 0x77), range: newRange(13, 20) }
+			);
+			assertColorSymbols(ls, ':root{--a:rgb(1,40,1)}',
+				{ color: colorFrom256RGB(1, 40, 1), range: newRange(10, 21) }
+			);
+			assertColorSymbols(ls, ':root { --a: #ff9977; --b: hsl(0, 0%, 100%) }',
+				{ color: colorFrom256RGB(0xff, 0x99, 0x77), range: newRange(13, 20) },
+				{ color: colorFrom256RGB(255, 255, 255), range: newRange(27, 43) }
+			);
+		});
+
 		test('color presentations', function () {
 			const ls = getCSSLS();
 			assertColorPresentations(
