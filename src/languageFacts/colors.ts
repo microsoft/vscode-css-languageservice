@@ -1030,7 +1030,9 @@ export function getColorValue(node: nodes.Node): Color | null {
 					const l = getNumericValue(colorValues[0], 100);
 					const c = getNumericValue(colorValues[1], 230);
 					const h = getAngle(colorValues[2]);
-					return colorFromLCH(l * 100, c * 230, h, alpha);
+					// A chroma percentage is relative to 150, not to the 230 upper bound for plain numbers
+					const chromaFactor = colorValues[1].getText().endsWith('%') ? 150 : 230;
+					return colorFromLCH(l * 100, c * chromaFactor, h, alpha);
 				}
 
 				case 'oklab': {
