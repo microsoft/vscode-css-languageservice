@@ -95,7 +95,7 @@ suite('SCSS - Completions', () => {
 		});
 		await testCompletionFor('@function foo($x, $y) { @return $x + $y; } .foo { background-color: f|', {
 			items: [
-				{ label: 'foo', resultText: '@function foo($x, $y) { @return $x + $y; } .foo { background-color: foo(${1:$x}, ${2:$y})' }
+				{ label: 'foo', resultText: '@function foo($x, $y) { @return $x + $y; } .foo { background-color: foo(${1:\\$x}, ${2:\\$y})' }
 			]
 		});
 		await testCompletionFor('@mixin mixin($a: 1, $b) { content: $|}', {
@@ -106,7 +106,7 @@ suite('SCSS - Completions', () => {
 		});
 		await testCompletionFor('@mixin mixin($a: 1, $b) { content: $a + $b; } @include m|', {
 			items: [
-				{ label: 'mixin', resultText: '@mixin mixin($a: 1, $b) { content: $a + $b; } @include mixin(${1:$a}, ${2:$b})' }
+				{ label: 'mixin', resultText: '@mixin mixin($a: 1, $b) { content: $a + $b; } @include mixin(${1:\\$a}, ${2:\\$b})' }
 			]
 		});
 		await testCompletionFor('di| span { } ', {

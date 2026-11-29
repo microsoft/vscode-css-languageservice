@@ -1027,7 +1027,7 @@ export class CSSCompletion {
 		const params = parameters.getChildren().map((c) => {
 			return (c instanceof nodes.FunctionParameter) ? (<nodes.FunctionParameter>c).getName() : c.getText();
 		});
-		const insertText = symbol.name + '(' + params.map((p, index) => '${' + (index + 1) + ':' + p + '}').join(', ') + ')';
+		const insertText = symbol.name + '(' + params.map((p, index) => '${' + (index + 1) + ':' + escapeSnippetText(p) + '}').join(', ') + ')';
 		return {
 			label: symbol.name,
 			detail: symbol.name + '(' + params.join(', ') + ')',
@@ -1198,6 +1198,10 @@ class Set {
 
 function moveCursorInsideParenthesis(text: string): string {
 	return text.replace(/\(\)$/, "($1)");
+}
+
+function escapeSnippetText(text: string): string {
+	return text.replace(/[\\$}]/g, '\\$&'); // a SCSS parameter like `$x` would otherwise be read as a snippet variable
 }
 
 function collectValues(styleSheet: nodes.Stylesheet, declaration: nodes.Declaration): Set {
