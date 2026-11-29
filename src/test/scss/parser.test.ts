@@ -457,6 +457,10 @@ suite('SCSS - Parser', () => {
 		assertNode('@media (max-width: 760px) { + div { display: block; } }', parser, parser._parseStylesheet.bind(parser));
 		assertNode('@media (height <= 600px) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media (height >= 600px) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (max-width: $breakpoint - 1px) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media screen and (min-width: $a + 1) and (max-width: $b * 2 - 1px) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (400px < width <= map.get($sizes, md) / 2 - 1px) { }', parser, parser._parseMedia.bind(parser));
+		assertError('@media (max-width: $breakpoint - ) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
 
 		assertNode('@media #{layout.$media} and ($feature: $value)  {}', parser, parser._parseStylesheet.bind(parser));
 		assertNode('@media #{$media} and (layout.$feature: $value)  {}', parser, parser._parseStylesheet.bind(parser));
