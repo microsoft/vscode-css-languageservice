@@ -234,6 +234,10 @@ class Specificity {
 	public tag = 0;
 }
 
+function compareSpecificity(a: Specificity, b: Specificity): number {
+	return (a.id - b.id) || (a.attr - b.attr) || (a.tag - b.tag);
+}
+
 export function toElement(node: nodes.SimpleSelector, parentElement?: Element | null): Element {
 	let result = new Element();
 	for (const child of node.getChildren()) {
@@ -406,12 +410,24 @@ export class SelectorPrinting {
 			return specificity;
 		};
 
+		// the specificity of the nesting selector `&` in the selector that is currently scored
+		let nestingSelectorSpecificity = new Specificity();
+
 		//https://www.w3.org/TR/selectors-3/#specificity
 		const calculateScore = (node: nodes.Node): Specificity => {
 			const specificity = new Specificity();
 
 			elementLoop: for (const element of node.getChildren()) {
 				switch (element.type) {
+					case nodes.NodeType.SelectorCombinator: {
+						// `&`, LESS allows several in one, e.g. `&-&`
+						const count = element.getText().split('&').length - 1;
+						specificity.id += count * nestingSelectorSpecificity.id;
+						specificity.attr += count * nestingSelectorSpecificity.attr;
+						specificity.tag += count * nestingSelectorSpecificity.tag;
+						continue elementLoop;
+					}
+
 					case nodes.NodeType.IdentifierSelector:
 						specificity.id++;
 						break;
@@ -548,7 +564,46 @@ export class SelectorPrinting {
 			return specificity;
 		};
 
-		const specificity = calculateScore(node);
+		// A nested rule is relative to its parent rule: the nesting selector `&`, explicit or implied, has the specificity
+		// of the most specific selector of the parent rule, like `:is()`. https://www.w3.org/TR/css-nesting-1/#nest-selector
+		const nestedScores = new Map<nodes.Node, Specificity>();
+		const calculateNestedScore = (node: nodes.Node): Specificity => {
+			let specificity = nestedScores.get(node);
+			if (specificity) {
+				return specificity;
+			}
+
+			const nestingParent = getNestingParent(node);
+			let mostSpecificParent = new Specificity();
+			if (nestingParent) {
+				for (const parentSelector of nestingParent.ruleSet.getSelectors().getChildren()) {
+					const parentSpecificity = calculateNestedScore(parentSelector);
+					if (compareSpecificity(parentSpecificity, mostSpecificParent) > 0) {
+						mostSpecificParent = parentSpecificity;
+					}
+				}
+			}
+
+			nestingSelectorSpecificity = mostSpecificParent;
+			specificity = calculateScore(node);
+
+			let hasNestingSelector = false;
+			node.accept(child => {
+				hasNestingSelector ||= child.type === nodes.NodeType.SelectorCombinator;
+				return !hasNestingSelector;
+			});
+			if (nestingParent?.implicit && !hasNestingSelector) {
+				// implied `& ` in front of the selector
+				specificity.id += mostSpecificParent.id;
+				specificity.attr += mostSpecificParent.attr;
+				specificity.tag += mostSpecificParent.tag;
+			}
+
+			nestedScores.set(node, specificity);
+			return specificity;
+		};
+
+		const specificity = calculateNestedScore(node);
 		return `[${l10n.t('Selector Specificity')}](https://developer.mozilla.org/docs/Web/CSS/Specificity): (${specificity.id}, ${specificity.attr}, ${specificity.tag})`;
 	}
 }
@@ -635,25 +690,70 @@ function isNewSelectorContext(node: nodes.Node): boolean {
 	return false;
 }
 
+function getParentRuleSet(ruleSet: nodes.Node | null): nodes.RuleSet | null {
+	if (ruleSet instanceof nodes.RuleSet) {
+		let parent = ruleSet.getParent(); // parent of the selector's ruleset
+		while (parent && !isNewSelectorContext(parent)) {
+			if (parent instanceof nodes.RuleSet) {
+				return parent.getSelectors().matches('@at-root') ? null : parent;
+			}
+			parent = parent.getParent();
+		}
+	}
+	return null;
+}
+
+/**
+ * The rule that `&` refers to in the given selector, and whether the selector is relative to it without an explicit `&`.
+ */
+function getNestingParent(selector: nodes.Node): { ruleSet: nodes.RuleSet; implicit: boolean } | null {
+	const ruleSet = selector.getParent();
+	if (!(ruleSet instanceof nodes.RuleSet)) {
+		return null;
+	}
+	// `@at-root .a, .b` and `@at-root { }` move rules to the root, but an explicit `&` still refers to the parent
+	let implicit = !ruleSet.getSelectors().getChild(0)?.getText().startsWith('@at-root');
+	for (let parent = ruleSet.getParent(); parent && !isNewSelectorContext(parent); parent = parent.getParent()) {
+		if (parent.type === nodes.NodeType.Scope) {
+			return null; // rules in `@scope` are relative to `:where(:scope)`, which adds nothing
+		}
+		if (parent instanceof nodes.RuleSet) {
+			const keepsParentRules = atRootKeepsParentRules(parent);
+			if (keepsParentRules === undefined) {
+				return { ruleSet: parent, implicit };
+			}
+			implicit &&= keepsParentRules;
+		}
+	}
+	return null;
+}
+
+/**
+ * For an `@at-root { }` block, whether the rules in it stay nested in the parent style rules: only a `(with: …)` or
+ * `(without: …)` query can keep them, see https://sass-lang.com/documentation/at-rules/at-root/#beyond-style-rules.
+ * `undefined` if the rule is not an `@at-root` block.
+ */
+function atRootKeepsParentRules(ruleSet: nodes.RuleSet): boolean | undefined {
+	const match = /^@at-root\s*(?:\(\s*(with|without)\s*:([^)]*)\))?$/.exec(ruleSet.getSelectors().getText());
+	if (!match) {
+		return undefined;
+	}
+	if (!match[1]) {
+		return false; // same as `(without: rule)`
+	}
+	const names = match[2].trim().split(/\s+/);
+	const includesRules = names.includes('rule') || names.includes('all');
+	return match[1] === 'with' ? includesRules : !includesRules;
+}
+
 export function selectorToElement(node: nodes.Selector): Element | null {
 	if (node.matches('@at-root')) {
 		return null;
 	}
 	const root: Element = new RootElement();
 	const parentRuleSets: nodes.RuleSet[] = [];
-	const ruleSet = node.getParent();
-
-	if (ruleSet instanceof nodes.RuleSet) {
-		let parent = ruleSet.getParent(); // parent of the selector's ruleset
-		while (parent && !isNewSelectorContext(parent)) {
-			if (parent instanceof nodes.RuleSet) {
-				if (parent.getSelectors().matches('@at-root')) {
-					break;
-				}
-				parentRuleSets.push(<nodes.RuleSet>parent);
-			}
-			parent = parent.getParent();
-		}
+	for (let parent = getParentRuleSet(node.getParent()); parent; parent = getParentRuleSet(parent)) {
+		parentRuleSets.push(parent);
 	}
 
 	const builder = new SelectorElementBuilder(root);
