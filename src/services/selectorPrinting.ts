@@ -685,13 +685,32 @@ function getNestingParent(selector: nodes.Node): { ruleSet: nodes.RuleSet; impli
 			return null; // rules in `@scope` are relative to `:where(:scope)`, which adds nothing
 		}
 		if (parent instanceof nodes.RuleSet) {
-			if (!parent.getSelectors().matches('@at-root')) {
+			const keepsParentRules = atRootKeepsParentRules(parent);
+			if (keepsParentRules === undefined) {
 				return { ruleSet: parent, implicit };
 			}
-			implicit = false;
+			implicit &&= keepsParentRules;
 		}
 	}
 	return null;
+}
+
+/**
+ * For an `@at-root { }` block, whether the rules in it stay nested in the parent style rules: only a `(with: …)` or
+ * `(without: …)` query can keep them, see https://sass-lang.com/documentation/at-rules/at-root/#beyond-style-rules.
+ * `undefined` if the rule is not an `@at-root` block.
+ */
+function atRootKeepsParentRules(ruleSet: nodes.RuleSet): boolean | undefined {
+	const match = /^@at-root\s*(?:\(\s*(with|without)\s*:([^)]*)\))?$/.exec(ruleSet.getSelectors().getText());
+	if (!match) {
+		return undefined;
+	}
+	if (!match[1]) {
+		return false; // same as `(without: rule)`
+	}
+	const names = match[2].trim().split(/\s+/);
+	const includesRules = names.includes('rule') || names.includes('all');
+	return match[1] === 'with' ? includesRules : !includesRules;
 }
 
 export function selectorToElement(node: nodes.Selector): Element | null {

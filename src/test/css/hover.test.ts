@@ -149,7 +149,17 @@ suite('SCSS Hover', () => {
 		assertSpecificity('#x { :is(&, .c) .|d {} }', '(1, 1, 0)');
 		assertSpecificity('#x { .y { @media print { |p {} } } }', '(1, 1, 1)');
 		assertSpecificity('.a { @at-root { .|b {} } }', '(0, 1, 0)');
-		assertSpecificity('.a { @at-root (without: media) { .|b {} } }', '(0, 1, 0)');
+		assertSpecificity('.a { @at-root (without: media) { .|b {} } }', '(0, 2, 0)'); // the query keeps the parent rule
+		assertSpecificity('@media print { .a { @at-root (without: media) { .|b {} } } }', '(0, 2, 0)');
+		assertSpecificity('.a { @at-root (with: rule) { .|b {} } }', '(0, 2, 0)');
+		assertSpecificity('.a { @at-root (with: all) { .|b {} } }', '(0, 2, 0)');
+		assertSpecificity('.a { @at-root (with: media) { .|b {} } }', '(0, 1, 0)');
+		assertSpecificity('.a { @at-root (without: rule) { .|b {} } }', '(0, 1, 0)');
+		assertSpecificity('.a { @at-root (without: all) { .|b {} } }', '(0, 1, 0)');
+		assertSpecificity('.a { @at-root (without: media) { .b |& {} } }', '(0, 2, 0)');
+		assertSpecificity('.a { @at-root (with: media) { .b |& {} } }', '(0, 2, 0)');
+		assertSpecificity('.a { @at-root { @at-root (without: media) { .|b {} } } }', '(0, 1, 0)');
+		assertSpecificity('.a { @at-root (without: media) { @at-root { .|b {} } } }', '(0, 1, 0)');
 		assertSpecificity('.a { @at-root .|b {} }', '(0, 1, 0)');
 		assertSpecificity('.a { @at-root .b { .|c {} } }', '(0, 2, 0)');
 		assertSpecificity('.a { @at-root .b, .|c {} }', '(0, 1, 0)');
