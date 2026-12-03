@@ -251,6 +251,8 @@ suite('CSS - Parser', () => {
 		assertError('@media not screen and (color:) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
 		assertError('@media not screen and (color:#234567 { }', parser, parser._parseMedia.bind(parser), ParseError.RightParenthesisExpected);
 		assertError('@media (aspect-ratio: calc(16) / ) { }', parser, parser._parseMedia.bind(parser), ParseError.NumberExpected);
+		assertError('@media (aspect-ratio: calc(16 +) / 9) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
+		assertError('@media (aspect-ratio: 16 / calc(9 +)) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
 	});
 
 	test('media_list', function () {

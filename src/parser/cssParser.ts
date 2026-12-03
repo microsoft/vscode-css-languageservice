@@ -1149,15 +1149,16 @@ export class Parser {
 	public _parseRatio(): nodes.Node | null {
 		const pos = this.mark();
 		const node = this.create(nodes.RatioValue);
-		// either side can be a math function, e.g. calc(16) / 9
-		if (!this._parseNumeric() && !this._parseFunction()) {
+		// either side can be a math function, e.g. calc(16) / 9. Keep the
+		// operands as children so errors inside a function are reported.
+		if (!node.addChild(this._parseNumeric() || this._parseFunction())) {
 			return null;
 		}
 		if (!this.acceptDelim('/')) {
 			this.restoreAtMark(pos);
 			return null;
 		}
-		if (!this._parseNumeric() && !this._parseFunction()) {
+		if (!node.addChild(this._parseNumeric() || this._parseFunction())) {
 			return this.finish(node, ParseError.NumberExpected);
 		}
 		return this.finish(node);
