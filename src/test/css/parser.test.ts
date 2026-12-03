@@ -150,6 +150,7 @@ suite('CSS - Parser', () => {
 		const parser = new Parser();
 		assertNode(`@container card { #inner { background-color: skyblue; }}`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container (width <= 150px) { #inner { background-color: skyblue; }}`, parser, parser._parseStylesheet.bind(parser));
+		assertNode(`@container (calc(16) / calc(9) <= aspect-ratio) { #inner { background-color: skyblue; }}`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container card (inline-size > 30em) and style(--responsive: true) { }`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container card style(--responsive) { }`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container (inline-size > 30em), style(--responsive: true) { }`, parser, parser._parseStylesheet.bind(parser));
@@ -238,12 +239,18 @@ suite('CSS - Parser', () => {
 		assertNode('@media (400px <= width <= 700px) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media (400px >= width >= 700px) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media screen and (750px <= width < 900px) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: calc(16) / 9) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: 16 / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (calc(16) / 9 < aspect-ratio) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio > calc(16) / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (min(4, 16) / 9 <= aspect-ratio <= 16 / max(9, 3)) { }', parser, parser._parseMedia.bind(parser));
 		assertError('@media somename othername2 { }', parser, parser._parseMedia.bind(parser), ParseError.LeftCurlyExpected);
 		assertError('@media not, screen { }', parser, parser._parseMedia.bind(parser), ParseError.MediaQueryExpected);
 		assertError('@media not screen and foo { }', parser, parser._parseMedia.bind(parser), ParseError.LeftParenthesisExpected);
 		assertError('@media not screen and () { }', parser, parser._parseMedia.bind(parser), ParseError.IdentifierExpected);
 		assertError('@media not screen and (color:) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
 		assertError('@media not screen and (color:#234567 { }', parser, parser._parseMedia.bind(parser), ParseError.RightParenthesisExpected);
+		assertError('@media (aspect-ratio: calc(16) / ) { }', parser, parser._parseMedia.bind(parser), ParseError.NumberExpected);
 	});
 
 	test('media_list', function () {
