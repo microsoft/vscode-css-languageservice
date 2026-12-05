@@ -490,7 +490,7 @@ export class Parser {
 		}
 
 		if (!this.accept(TokenType.Colon)) {
-			return <nodes.Declaration>this.finish(node, ParseError.ColonExpected, [TokenType.Colon], stopTokens || [TokenType.SemiColon]);
+			return <nodes.Declaration>this.finish(node, ParseError.ColonExpected, [TokenType.Colon], stopTokens || [TokenType.SemiColon, TokenType.CurlyR]);
 		}
 		if (this.prevToken) {
 			node.colonPosition = this.prevToken.offset;
@@ -520,7 +520,7 @@ export class Parser {
 			if (standaloneCustomPropertyValid) {
 				return this.finish(node);
 			}
-			return this.finish(node, ParseError.ColonExpected, [TokenType.Colon]);
+			return this.finish(node, ParseError.ColonExpected, [TokenType.Colon], stopTokens || [TokenType.SemiColon, TokenType.CurlyR]);
 		}
 		if (this.prevToken) {
 			node.colonPosition = this.prevToken.offset;

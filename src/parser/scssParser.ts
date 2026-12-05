@@ -313,7 +313,7 @@ export class SCSSParser extends cssParser.Parser {
 		}
 
 		if (!this.accept(TokenType.Colon)) {
-			return this.finish(node, ParseError.ColonExpected, [TokenType.Colon], stopTokens || [TokenType.SemiColon]);
+			return this.finish(node, ParseError.ColonExpected, [TokenType.Colon], stopTokens || [TokenType.SemiColon, TokenType.CurlyR]);
 		}
 		if (this.prevToken) {
 			node.colonPosition = this.prevToken.offset;
