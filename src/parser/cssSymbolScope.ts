@@ -264,6 +264,12 @@ export class Symbols {
 		if (node.parent instanceof nodes.FunctionParameter && node.parent.getParent() instanceof nodes.BodyDeclaration) {
 			scopeNode = (<nodes.BodyDeclaration>node.parent.getParent()).getDeclarations();
 		}
+		if (node.parent instanceof nodes.ForStatement && node.parent.variable === node) {
+			scopeNode = node.parent.getDeclarations();
+		}
+		if (node.parent && node.parent.parent instanceof nodes.EachStatement && node.parent.parent.variables === node.parent) {
+			scopeNode = node.parent.parent.getDeclarations();
+		}
 		if (node.parent instanceof nodes.FunctionArgument && node.parent.getParent() instanceof nodes.Function) {
 			const funcId = (<nodes.Function>node.parent.getParent()).getIdentifier();
 			if (funcId) {

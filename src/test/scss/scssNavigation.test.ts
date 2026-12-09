@@ -116,6 +116,15 @@ suite('SCSS - Navigation', () => {
 			assertHighlights(ls, '@function /**/r1($p1, $p2) { @return $p1 + $p2; } @function r2() { @return r1(1, 2); } ls { x: r2(); }', '/**/', 2, 1, 'r1');
 			assertHighlights(ls, '@function r1($p1, $p2) { @return $p1 + $p2; } @function r2() { @return r1(/**/$p1 : 1, $p2 : 2); } ls { x: r2(); }', '/**/', 3, 1, '$p1');
 
+			assertHighlights(ls, '@each $name in a, b { .x-#{/**/$name} { p1: $name; } }', '/**/', 3, 0, '$name');
+			assertHighlights(ls, '@each /**/$name in a, b { .x-#{$name} { p1: $name; } }', '/**/', 3, 0, '$name');
+			assertHighlights(ls, '@each $name, $glyph in (a: 1) { .x-#{$name} { p1: /**/$glyph; } }', '/**/', 2, 0, '$glyph');
+			assertHighlights(ls, '@for $i from 1 through 3 { .x-#{$i} { p1: /**/$i; } }', '/**/', 3, 0, '$i');
+			assertHighlights(ls, '@for /**/$i from 1 through 3 { .x-#{$i} { p1: $i; } }', '/**/', 3, 0, '$i');
+			assertHighlights(ls, '$i: 1; @for /**/$i from 1 through $i { p1: $i; } r1 { p1: $i; }', '/**/', 2, 0, '$i');
+			assertHighlights(ls, '/**/$i: 1; @for $i from 1 through $i { p1: $i; } r1 { p1: $i; }', '/**/', 3, 1, '$i');
+			assertHighlights(ls, '@each /**/$i in a, b { p1: $i; } @each $i in c, d { p1: $i; }', '/**/', 2, 0, '$i');
+
 			assertHighlights(ls, '@mixin /*here*/foo { display: inline } foo { @include foo; }', '/*here*/', 2, 1, 'foo');
 			assertHighlights(ls, '@mixin foo { display: inline } foo { @include /*here*/foo; }', '/*here*/', 2, 1, 'foo');
 			assertHighlights(ls, '@mixin foo { display: inline } /*here*/foo { @include foo; }', '/*here*/', 1, 1, 'foo');
