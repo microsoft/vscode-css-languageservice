@@ -232,6 +232,32 @@ export class ScopeBuilder implements nodes.IVisitor {
 	}
 }
 
+export function getModuleName(node: nodes.Node): string | undefined {
+	const parent = node.parent;
+	if (parent instanceof nodes.FunctionArgument && parent.getIdentifier() === node) {
+		const invocation = parent.getParent();
+		if (invocation instanceof nodes.Function || invocation instanceof nodes.MixinReference) {
+			const identifier = invocation.getIdentifier();
+			const moduleName = identifier ? getModuleName(identifier) : undefined;
+			return moduleName !== undefined ? `${moduleName}.${identifier!.getText()}:${invocation.type}` : undefined;
+		}
+	}
+	if (parent instanceof nodes.Module) {
+		return parent.getIdentifier() !== node ? parent.getIdentifier()?.getText() : undefined;
+	}
+	if (parent instanceof nodes.Function && parent.getIdentifier() === node && parent.parent instanceof nodes.Module) {
+		return parent.parent.getIdentifier()?.getText();
+	}
+	if (parent instanceof nodes.MixinReference && parent.getIdentifier() === node) {
+		for (const child of parent.getChildren()) {
+			if (child instanceof nodes.Module) {
+				return child.getIdentifier()?.getText();
+			}
+		}
+	}
+	return undefined;
+}
+
 export class Symbols {
 
 	private global: Scope;
@@ -292,6 +318,9 @@ export class Symbols {
 	}
 
 	private evaluateReferenceTypes(node: nodes.Node): nodes.ReferenceType[] | null {
+		if (getModuleName(node) !== undefined) {
+			return null;
+		}
 		if (node instanceof nodes.Identifier) {
 			const referenceTypes = (<nodes.Identifier>node).referenceTypes;
 			if (referenceTypes) {
