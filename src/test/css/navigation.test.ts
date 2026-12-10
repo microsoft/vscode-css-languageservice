@@ -154,6 +154,15 @@ suite('CSS - Navigation', () => {
 			const ls = getCSSLS();
 			assertHighlights(ls, '@keyframes id {}; #main { animation: id 4s linear 0s infinite alternate; }', 'id', 2, 1);
 			assertHighlights(ls, '@keyframes id {}; #main { animation-name: id; foo: id;}', 'id', 2, 1);
+			assertHighlights(ls, '@keyframes id {}; #main { animation: 4s linear 0s infinite alternate id; }', 'id', 2, 1);
+			assertHighlights(ls, '@keyframes id {}; #main { animation: other 1s, id 2s; }', 'id', 2, 1);
+			assertHighlights(ls, '@keyframes id {}; #main { animation-name: other, id; }', 'id', 2, 1);
+			assertHighlights(ls, '@keyframes id {}; #main { animation: other 1s steps(2, id); }', 'id', 1, 1);
+			assertHighlights(ls, '@keyframes ease {}; #main { animation: other 1s ease; }', 'ease', 1, 1);
+			assertHighlights(ls, '@keyframes infinite {}; #main { animation: 1s infinite other; }', 'infinite', 1, 1);
+			assertHighlights(ls, '@keyframes e\\61se {}; #main { animation: 1s e\\61se other; }', 'e\\61se', 1, 1);
+			assertHighlights(ls, '@keyframes sp\\69n {}; #main { animation: sp\\69n 1s; }', 'sp\\69n', 2, 1);
+			assertHighlights(ls, '@keyframes ease {}; #main { animation-name: other, ease; }', 'ease', 2, 1);
 		});
 
 		test('mark occurrences for variable defined in root and used in a rule', function () {
