@@ -1149,14 +1149,16 @@ export class Parser {
 	public _parseRatio(): nodes.Node | null {
 		const pos = this.mark();
 		const node = this.create(nodes.RatioValue);
-		if (!this._parseNumeric()) {
+		// either side can be a math function, e.g. calc(16) / 9. Keep the
+		// operands as children so errors inside a function are reported.
+		if (!node.addChild(this._parseNumeric() || this._parseFunction())) {
 			return null;
 		}
 		if (!this.acceptDelim('/')) {
 			this.restoreAtMark(pos);
 			return null;
 		}
-		if (!this._parseNumeric()) {
+		if (!node.addChild(this._parseNumeric() || this._parseFunction())) {
 			return this.finish(node, ParseError.NumberExpected);
 		}
 		return this.finish(node);
@@ -1257,7 +1259,9 @@ export class Parser {
 		// <mf-boolean> = <mf-name>
 		// <mf-range> = <mf-name> [ '<' | '>' ]? '='? <mf-value> | <mf-value> [ '<' | '>' ]? '='? <mf-name> | <mf-value> '<' '='? <mf-name> '<' '='? <mf-value> | <mf-value> '>' '='? <mf-name> '>' '='? <mf-value>
 
-		if (node.addChild(this._parseMediaFeatureName())) {
+		// a ratio is never an <mf-name>, so check for one first: calc(16) / 9 < aspect-ratio
+		const ratio = this._parseRatio();
+		if (!ratio && node.addChild(this._parseMediaFeatureName())) {
 			if (this.accept(TokenType.Colon)) {
 				if (!node.addChild(this._parseMediaFeatureValue())) {
 					return this.finish(node, ParseError.TermExpected, [], resyncStopToken);
@@ -1274,7 +1278,7 @@ export class Parser {
 			} else {
 				// <mf-boolean> = <mf-name>
 			}
-		} else if (node.addChild(this._parseMediaFeatureValue())) {
+		} else if (node.addChild(ratio) || node.addChild(this._parseMediaFeatureValue())) {
 			if (!this._parseMediaFeatureRangeOperator()) {
 				return this.finish(node, ParseError.OperatorExpected, [], resyncStopToken);
 			}
