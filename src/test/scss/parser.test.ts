@@ -385,6 +385,16 @@ suite('SCSS - Parser', () => {
 		assertNode(`@container my-container scroll-state(scrollable: y) { .item-icon { display: none; } }`, parser, parser._parseStylesheet.bind(parser));
 	});
 
+	test('@property', function () {
+		const parser = new SCSSParser();
+		assertNode(`@property --my-color { syntax: '<color>'; inherits: false; initial-value: #c0ffee; }`, parser, parser._parseStylesheet.bind(parser));
+		assertNode(`@property --#{$prefix}angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }`, parser, parser._parseStylesheet.bind(parser));
+		// the whole name can come from a variable, as in Bootstrap's utilities: `@each $name in $names { @property #{$name} { ... } }`
+		assertNode(`@property #{$name} { syntax: '*'; inherits: false; }`, parser, parser._parseStylesheet.bind(parser));
+		assertNode(`@each $name in $names { @property #{$name} { syntax: '*'; inherits: false; } }`, parser, parser._parseStylesheet.bind(parser));
+		assertError(`@property my-color { syntax: '*'; }`, parser, parser._parseStylesheet.bind(parser), ParseError.IdentifierExpected);
+	});
+
 	test('@use', function () {
 		const parser = new SCSSParser();
 		assertNode('@use "test"', parser, parser._parseUse.bind(parser));

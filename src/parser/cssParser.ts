@@ -907,11 +907,18 @@ export class Parser {
 		const node = this.create(nodes.PropertyAtRule);
 		this.consumeToken(); // @layer
 
-		if (!this.peekRegExp(TokenType.Ident, /^--/) || !node.setName(this._parseIdent([nodes.ReferenceType.Property]))) {
+		if (!node.setName(this._parsePropertyAtRuleName())) {
 			return this.finish(node, ParseError.IdentifierExpected);
 		}
 
 		return this._parseBody(node, this._parseDeclaration.bind(this));
+	}
+
+	public _parsePropertyAtRuleName(): nodes.Identifier | null {
+		if (!this.peekRegExp(TokenType.Ident, /^--/)) {
+			return null;
+		}
+		return this._parseIdent([nodes.ReferenceType.Property]);
 	}
 
 	_parseStartingStyleAtRule(isNested = false) {
