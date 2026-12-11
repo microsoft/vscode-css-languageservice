@@ -54,7 +54,11 @@ export const Settings = {
 };
 
 export class LintConfigurationSettings {
-	constructor(private conf: LintSettings = {}) {
+	private conf: LintSettings;
+
+	constructor(conf?: LintSettings | null) {
+		// clients may send null, which default parameters don't cover
+		this.conf = conf || {};
 	}
 
 	getRule(rule: Rule): nodes.Level {
