@@ -288,6 +288,14 @@ export class CSSNavigation {
 				}
 			} else if (node instanceof nodes.MixinDeclaration) {
 				collect(node.getName(), SymbolKind.Method, node, node.getIdentifier(), node.getDeclarations());
+			} else if (node instanceof nodes.MixinReference) {
+				const declarations = node.getContent()?.getDeclarations();
+				const identifier = node.getIdentifier();
+				if (declarations && identifier) {
+					// Retain the module qualifier, but omit arguments and content parameters.
+					const name = node.getText().substring(0, identifier.end - node.offset);
+					collect(name, SymbolKind.Module, node, identifier, declarations);
+				}
 			} else if (node instanceof nodes.FunctionDeclaration) {
 				collect(node.getName(), SymbolKind.Function, node, node.getIdentifier(), node.getDeclarations());
 			} else if (node instanceof nodes.Keyframe) {
