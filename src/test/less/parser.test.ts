@@ -49,6 +49,8 @@ suite('LESS - Parser', () => {
 		assertNode('@media (@sizes[@large]) {}', parser, parser._parseMedia.bind(parser));
 		assertNode('@media screen and (@var) {}', parser, parser._parseMedia.bind(parser));
 		assertNode('@media (max-width: 760px) { + div { display: block; } }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@media (max-width: @breakpoint - 1px) {}', parser, parser._parseMedia.bind(parser));
+		assertNode('@media screen and (min-width: @a + 1) and (max-width: @b * 2 - 1px) {}', parser, parser._parseMedia.bind(parser));
 	});
 
 	test('VariableDeclaration', function () {

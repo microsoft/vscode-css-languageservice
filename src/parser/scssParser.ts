@@ -120,6 +120,10 @@ export class SCSSParser extends cssParser.Parser {
 			|| this._parseVariable();
 	}
 
+	public _parseMediaFeatureValue(): nodes.Node | null {
+		return this._parseRatio() || this._parseArithmeticExpression(); // e.g. (max-width: $breakpoint - 1px)
+	}
+
 	public _parseKeyframeSelector(): nodes.Node | null {
 		return this._tryParseKeyframeSelector()
 			|| this._parseControlStatement(this._parseKeyframeSelector.bind(this))
