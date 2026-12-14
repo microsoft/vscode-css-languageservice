@@ -7,6 +7,8 @@
 import { suite, test } from 'node:test';
 import * as assert from 'node:assert';
 import { Parser } from '../../parser/cssParser.js';
+import { SCSSParser } from '../../parser/scssParser.js';
+import { LESSParser } from '../../parser/lessParser.js';
 import { TokenType } from '../../parser/cssScanner.js';
 import * as nodes from '../../parser/cssNodes.js';
 import { ParseError } from '../../parser/cssErrors.js';
@@ -525,6 +527,19 @@ suite('CSS - Parser', () => {
 		assertError('::', parser, parser._parsePseudo.bind(parser), ParseError.IdentifierExpected);
 		assertError(':: foo', parser, parser._parsePseudo.bind(parser), ParseError.IdentifierExpected);
 		assertError(':nth-child(1n of)', parser, parser._parsePseudo.bind(parser), ParseError.SelectorExpected);
+	});
+
+	test('missing colon does not report errors in the next rule', function () {
+		for (const parser of [new Parser(), new SCSSParser(), new LESSParser()]) {
+			for (const text of [
+				'a { color red } b { color: red; }',
+				'a { --x red } b { color: red; }',
+			]) {
+				const node = parser.internalParse(text, parser._parseStylesheet.bind(parser))!;
+				const markers = nodes.ParseErrorCollector.entries(node).map(m => ({ id: m.getRule().id, offset: m.getOffset() }));
+				assert.deepEqual(markers, [{ id: ParseError.ColonExpected.id, offset: text.indexOf('red') }], text);
+			}
+		}
 	});
 
 	test('declaration', function () {
