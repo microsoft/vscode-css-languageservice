@@ -111,13 +111,13 @@ export const colorFunctions = [
 	{
 		label: 'color',
 		func: 'color($color-space $red $green $blue)',
-		insertText: 'color(${1|srgb,srgb-linear,display-p3,a98-rgb,prophoto-rgb,rec2020,xyz,xyz-d50,xyz-d65|} ${2:red} ${3:green} ${4:blue})',
+		insertText: 'color(${1|srgb,srgb-linear,display-p3,display-p3-linear,a98-rgb,prophoto-rgb,rec2020,xyz,xyz-d50,xyz-d65|} ${2:red} ${3:green} ${4:blue})',
 		desc: l10n.t('Creates a Color in a specific color space from red, green, and blue values.')
 	},
 	{
 		label: 'color relative',
 		func: 'color(from $color $color-space $red $green $blue)',
-		insertText: 'color(from ${1:color} ${2|srgb,srgb-linear,display-p3,a98-rgb,prophoto-rgb,rec2020,xyz,xyz-d50,xyz-d65|} ${3:r} ${4:g} ${5:b})',
+		insertText: 'color(from ${1:color} ${2|srgb,srgb-linear,display-p3,display-p3-linear,a98-rgb,prophoto-rgb,rec2020,xyz,xyz-d50,xyz-d65|} ${3:r} ${4:g} ${5:b})',
 		desc: l10n.t('Creates a Color in a specific color space from the red, green, and blue values of another Color.')
 	},
 	{
@@ -917,6 +917,7 @@ const colorSpaceToXYZD65: { [colorSpace: string]: (channels: Vector3) => Vector3
 	'srgb': rgb => multiplyMatrix(LINEAR_SRGB_TO_XYZ_D65, <Vector3>rgb.map(srgbToLinear)),
 	'srgb-linear': rgb => multiplyMatrix(LINEAR_SRGB_TO_XYZ_D65, rgb),
 	'display-p3': rgb => multiplyMatrix(LINEAR_DISPLAY_P3_TO_XYZ_D65, <Vector3>rgb.map(srgbToLinear)),
+	'display-p3-linear': rgb => multiplyMatrix(LINEAR_DISPLAY_P3_TO_XYZ_D65, rgb),
 	'a98-rgb': rgb => multiplyMatrix(LINEAR_A98_RGB_TO_XYZ_D65, <Vector3>rgb.map(c => Math.sign(c) * Math.pow(Math.abs(c), 563 / 256))),
 	'prophoto-rgb': rgb => multiplyMatrix(D50_TO_D65, multiplyMatrix(LINEAR_PROPHOTO_RGB_TO_XYZ_D50, <Vector3>rgb.map(c => {
 		const abs = Math.abs(c);

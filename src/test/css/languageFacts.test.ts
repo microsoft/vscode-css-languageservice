@@ -208,6 +208,8 @@ suite('CSS - Language Facts', () => {
 		assertColor(parser, '#main { color: color(srgb-linear 0.2 0.4 0.6) }', 'color(', colorFrom256RGB(123.55, 169.62, 203.42));
 		assertColor(parser, '#main { color: color(display-p3 1 0.5 0) }', 'color(', colorFrom256RGB(255, 117.95, 0));
 		assertColor(parser, '#main { color: color(display-p3 0.3 none 0.6 / 40%) }', 'color(', colorFrom256RGB(84.49, 0, 159.35, 0.4));
+		assertColor(parser, '#main { color: color(display-p3-linear 1 0.5 0) }', 'color(', colorFrom256RGB(255, 183.94, 0));
+		assertColor(parser, '#main { color: color(display-p3-linear 20% 40% 60% / 40%) }', 'color(', colorFrom256RGB(109.70, 171.22, 206.94, 0.4));
 		assertColor(parser, '#main { color: color(a98-rgb 0.2 0.4 0.6) }', 'color(', colorFrom256RGB(0, 102.16, 156.2));
 		assertColor(parser, '#main { color: color(prophoto-rgb 0.2 0.4 0.6) }', 'color(', colorFrom256RGB(0, 129.92, 175.85));
 		assertColor(parser, '#main { color: color(rec2020 0.2 0.4 0.6) }', 'color(', colorFrom256RGB(0, 97.4, 152.61));
