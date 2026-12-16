@@ -11,6 +11,7 @@ import { Parser } from '../../parser/cssParser.js';
 import { LintVisitor } from '../../services/lint.js';
 import { Rule, Rules, LintConfigurationSettings } from '../../services/lintRules.js';
 import { TextDocument } from '../../cssLanguageTypes.js';
+import { getCSSLanguageService } from '../../cssLanguageService.js';
 import { SCSSParser } from '../../parser/scssParser.js';
 import { LESSParser } from '../../parser/lessParser.js';
 import { CSSDataManager } from '../../languageFacts/dataManager.js';
@@ -271,5 +272,19 @@ suite('CSS - Lint', () => {
 		assertStyleSheet('@keyframes foo { }');
 		assertStyleSheet('@keyframes foo { } @-moz-keyframes foo { }', Rules.AllVendorPrefixes);
 		assertStyleSheet('@-moz-keyframes foo { }', Rules.AllVendorPrefixes, Rules.IncludeStandardPropertyWhenUsingVendorPrefix);
+	});
+
+	test('null settings are treated as no settings', function () {
+		// Some clients (e.g. Zed, Neovim) send null for settings they don't set
+		const ls = getCSSLanguageService();
+		const document = TextDocument.create('test://test/test.css', 'css', 0, 'selector { -moz-animation: none }');
+		const stylesheet = ls.parseStylesheet(document);
+		const expected = ls.doValidation(document, stylesheet).map(d => d.code);
+		assert.ok(expected.length > 0);
+		for (const settings of [null, { lint: null }, { validate: true, lint: null }]) {
+			assert.deepEqual(ls.doValidation(document, stylesheet, settings as any).map(d => d.code), expected);
+		}
+		ls.configure({ lint: null } as any);
+		assert.deepEqual(ls.doValidation(document, stylesheet).map(d => d.code), expected);
 	});
 });
