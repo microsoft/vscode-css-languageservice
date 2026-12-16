@@ -210,6 +210,14 @@ export class SCSSParser extends cssParser.Parser {
 		return hasContent ? this.finish(node) : null;
 	}
 
+	public _parsePropertyAtRuleName(): nodes.Identifier | null {
+		// the name can start with an interpolation, e.g. `@property #{$name}`
+		if (this.peek(scssScanner.InterpolationFunction)) {
+			return this._parseIdent([nodes.ReferenceType.Property]);
+		}
+		return super._parsePropertyAtRuleName();
+	}
+
 	public _parseTermExpression(): nodes.Node | null {
 		return this._parseModuleMember() ||
 			this._parseVariable() ||
