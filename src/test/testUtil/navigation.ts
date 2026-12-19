@@ -40,6 +40,15 @@ export function assertHighlights(ls: LanguageService, input: string, marker: str
 	assert.equal(writes, expectedWrites, input);
 }
 
+export function assertDefinition(ls: LanguageService, input: string, marker: string, expected: Range | null): void {
+	const document = TextDocument.create('test://test/test.css', 'css', 0, input);
+	const stylesheet = ls.parseStylesheet(document);
+	assertNoErrors(stylesheet);
+	const position = document.positionAt(input.indexOf(marker) + marker.length);
+	const definition = ls.findDefinition(document, position, stylesheet);
+	assert.deepEqual(definition && definition.range, expected, input);
+}
+
 export async function assertLinks(ls: LanguageService, input: string, expected: DocumentLink[], lang = 'css', testUri?: string, workspaceFolder?: string): Promise<void> {
 	const document = TextDocument.create(testUri || `test://test/test.${lang}`, lang, 0, input);
 	const stylesheet = ls.parseStylesheet(document);

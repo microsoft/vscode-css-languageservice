@@ -10,7 +10,7 @@ import {
 } from '../cssLanguageTypes.js';
 import * as l10n from '@vscode/l10n';
 import * as nodes from '../parser/cssNodes.js';
-import { Symbols } from '../parser/cssSymbolScope.js';
+import { Symbols, getModuleName } from '../parser/cssSymbolScope.js';
 import {
 	getColorValue,
 	hslFromColor,
@@ -105,7 +105,7 @@ export class CSSNavigation {
 					});
 					return false;
 				}
-			} else if (node && node.type === candidate.type && candidate.matches(name)) {
+			} else if (node && node.type === candidate.type && candidate.matches(name) && getModuleName(node) === getModuleName(candidate)) {
 				// Same node type and data
 				result.push({
 					kind: getHighlightKind(candidate),

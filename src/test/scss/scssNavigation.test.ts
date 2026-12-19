@@ -5,7 +5,7 @@
 'use strict';
 
 import * as nodes from '../../parser/cssNodes.js';
-import { assertSymbolsInScope, assertScopesAndSymbols, assertHighlights, assertColorSymbols, assertLinks, newRange, getTestResource, assertDocumentSymbols } from '../testUtil/navigation.js';
+import { assertSymbolsInScope, assertScopesAndSymbols, assertHighlights, assertDefinition, assertColorSymbols, assertLinks, newRange, getTestResource, assertDocumentSymbols } from '../testUtil/navigation.js';
 import { getSCSSLanguageService, DocumentLink, TextDocument, SymbolKind, LanguageSettings } from '../../cssLanguageService.js';
 import { suite, test } from 'node:test';
 import * as assert from 'node:assert';
@@ -123,6 +123,35 @@ suite('SCSS - Navigation', () => {
 			assertHighlights(ls, '@function foo($i) { @return $i*$i; } #foo { width: /*here*/foo(2); }', '/*here*/', 2, 1, 'foo');
 
 			assertHighlights(ls, '.text { @include mixins.responsive using ($multiplier) { font-size: /*here*/$multiplier * 10px; } }', '/*here*/$', 2, 1, '$multiplier');
+		});
+
+		test('mark highlights of module members', () => {
+			const ls = getSCSSLS();
+
+			assertHighlights(ls, '@use "m"; /**/$var1: m.$var1; r1 { p1: $var1; p2: m.$var1; }', '/**/', 2, 1, '$var1');
+			assertHighlights(ls, '@use "m"; $var1: 1; r1 { p1: $var1; p2: m.$var1; p3: m.$var1; }', 'p2: m.', 2, 0, '$var1');
+			assertHighlights(ls, '@use "m"; @use "n"; r1 { p1: m.$var1; p2: n.$var1; }', 'p1: m.', 1, 0, '$var1');
+			assertHighlights(ls, '@use "m"; @mixin /**/r1 { @include m.r1; } r2 { @include r1; }', '/**/', 2, 1, 'r1');
+			assertHighlights(ls, '@use "m"; @mixin r1 { @include m.r1; } r2 { @include r1; @include m.r1; }', '{ @include m.', 2, 0, 'r1');
+			assertHighlights(ls, '@use "m"; @function /**/f1() { @return m.f1(); } r1 { p1: f1(); }', '/**/', 2, 1, 'f1');
+			assertHighlights(ls, '@use "m"; @function f1() { @return m.f1(); } r1 { p1: f1(); p2: m.f1(); }', '@return m.', 2, 0, 'f1');
+			assertHighlights(ls, '@use "m"; @function f1(/**/$p1) { @return m.f2($p1: $p1); }', '/**/', 2, 1, '$p1');
+			assertHighlights(ls, '@use "m"; @function f1(/**/$p1) { @return m.f1($p1: $p1); }', '/**/', 2, 1, '$p1');
+			assertHighlights(ls, '@use "m"; @mixin r1(/**/$p1) { @include m.r2($p1: $p1); }', '/**/', 2, 1, '$p1');
+			assertHighlights(ls, '@use "m"; r1 { p1: m.f1(/**/$p1: 1); p2: m.f2($p1: 2); p3: m.$p1; @include m.f1($p1: 3); p4: m.f1($p1: 4); }', '/**/', 2, 0, '$p1');
+			assertHighlights(ls, '@use "m"; r1 { p1: m.f1($p1: 1); p2: m.$p1; @include m.f1($p1: 3); p3: m.$p1; }', 'p2: m.', 2, 0, '$p1');
+			assertHighlights(ls, '@use "m"; r1 { p1: m.f1($p1: 1); p2: m.$p1; @include m.f1(/**/$p1: 3); @include m.f1($p1: 4); @include m.f2($p1: 5); }', '/**/', 2, 0, '$p1');
+		});
+
+		test('definition of module members', () => {
+			const ls = getSCSSLS();
+
+			assertDefinition(ls, '@use "m"; $var1: 1; r1 { p1: $var1; p2: m.$var1; }', 'p1: ', newRange(10, 18));
+			assertDefinition(ls, '@use "m"; $var1: 1; r1 { p1: $var1; p2: m.$var1; }', 'p2: m.', null);
+			assertDefinition(ls, '@use "m"; @mixin r1 { @include m.r1; }', '@include m.', null);
+			assertDefinition(ls, '@use "m"; @function f1() { @return m.f1(); }', '@return m.', null);
+			assertDefinition(ls, '@use "m"; @function f1($p1) { @return m.f2($p1: $p1); }', 'm.f2(', null);
+			assertDefinition(ls, '@use "m"; @mixin r1($p1) { @include m.r2($p1: $p1); }', 'm.r2(', null);
 		});
 	});
 
