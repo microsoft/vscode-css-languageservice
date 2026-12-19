@@ -128,7 +128,7 @@ export function getSCSSLanguageService(options: LanguageServiceOptions = default
 	return createFacade(
 		new SCSSParser(),
 		new SCSSCompletion(options, cssDataManager),
-		new CSSHover(options && options.clientCapabilities, cssDataManager),
+		new CSSHover(options && options.clientCapabilities, cssDataManager, true),
 		new SCSSNavigation(options && options.fileSystemProvider),
 		new CSSCodeActions(cssDataManager),
 		new CSSValidation(cssDataManager),

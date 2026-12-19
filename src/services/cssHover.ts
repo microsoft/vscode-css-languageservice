@@ -5,6 +5,7 @@
 'use strict';
 
 import * as nodes from '../parser/cssNodes.js';
+import { Symbols } from '../parser/cssSymbolScope.js';
 import * as languageFacts from '../languageFacts/facts.js';
 import { SelectorPrinting } from './selectorPrinting.js';
 import { startsWith } from '../utils/strings.js';
@@ -20,6 +21,7 @@ export class CSSHover {
 	constructor(
 		private readonly clientCapabilities: ClientCapabilities | undefined,
 		private readonly cssDataManager: CSSDataManager,
+		private readonly supportsUserFunctions = false,
 	) {
 		this.selectorPrinting = new SelectorPrinting(cssDataManager);
 	}
@@ -97,6 +99,35 @@ export class CSSHover {
 					} else {
 						hover = null;
 					}
+				}
+				continue;
+			}
+
+			if (node instanceof nodes.Function && !(node.parent instanceof nodes.Module)) {
+				const identifier = node.getIdentifier();
+				if (!identifier || offset < identifier.offset || offset >= identifier.end) {
+					continue;
+				}
+				const declaration = nodes.getParentDeclaration(node);
+				if (!declaration || !this.cssDataManager.getProperty(declaration.getFullPropertyName())?.restrictions?.includes('color')) {
+					continue;
+				}
+				const name = node.getName().toLowerCase();
+				const variants = languageFacts.colorFunctions.filter(f => f.func.startsWith(name + '('));
+				if (variants.length === 0) {
+					continue;
+				}
+				if (this.supportsUserFunctions && new Symbols(stylesheet).findSymbolFromNode(identifier)) {
+					continue;
+				}
+				const mdnName = name === 'rgba' ? 'rgb' : name === 'hsla' ? 'hsl' : name;
+				const contents = languageFacts.getEntryDescription({
+					name,
+					description: variants.map(f => `${f.func}: ${f.desc}`).join('\n\n'),
+					references: [{ name: 'MDN Reference', url: `https://developer.mozilla.org/docs/Web/CSS/Reference/Values/color_value/${mdnName}` }]
+				}, this.doesSupportMarkdown(), settings);
+				if (contents) {
+					hover = { contents, range: getRange(identifier) };
 				}
 				continue;
 			}
