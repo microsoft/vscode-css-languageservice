@@ -108,8 +108,15 @@ export class CSSHover {
 				if (!identifier || offset < identifier.offset || offset >= identifier.end) {
 					continue;
 				}
-				const declaration = nodes.getParentDeclaration(node);
-				if (!declaration || !this.cssDataManager.getProperty(declaration.getFullPropertyName())?.restrictions?.includes('color')) {
+				const propertyName = nodes.getParentDeclaration(node)?.getFullPropertyName();
+				if (!propertyName) {
+					continue;
+				}
+				let property = this.cssDataManager.getProperty(propertyName);
+				if (!property && !propertyName.startsWith('--')) {
+					property = this.cssDataManager.getProperty(propertyName.replace(/[A-Z]/g, c => c.toLowerCase()));
+				}
+				if (!property?.restrictions?.includes('color')) {
 					continue;
 				}
 				const name = node.getName().toLowerCase();
