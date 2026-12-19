@@ -7,7 +7,7 @@
 
 import { suite, test } from 'node:test';
 import * as assert from 'node:assert';
-import { Hover, TextDocument, getCSSLanguageService, getLESSLanguageService, getSCSSLanguageService } from '../../cssLanguageService.js';
+import { Hover, TextDocument, getCSSLanguageService, getLESSLanguageService, getSCSSLanguageService, newCSSDataProvider } from '../../cssLanguageService.js';
 import { HoverSettings } from '../../cssLanguageTypes.js';
 import { BaselineImages } from '../../languageFacts/facts.js';
 
@@ -27,6 +27,64 @@ function assertHover(value: string, expected: Hover, languageId = 'css', hoverSe
 }
 
 suite('CSS Hover', () => {
+	test('color function hover covers the name and leaves the arguments to the declaration', () => {
+		const ls = getCSSLanguageService();
+		const text = 'rect { fill: color-mix(in hsl longer hue, red, blue); }';
+		const document = TextDocument.create('test://foo/bar.css', 'css', 1, text);
+		const sheet = ls.parseStylesheet(document);
+		const hover = (token: string) => ls.doHover(document, document.positionAt(text.indexOf(token) + 1), sheet);
+		const result = hover('color-mix');
+		assert.ok(result?.range && typeof result.contents === 'object' && 'kind' in result.contents);
+		assert.equal(document.getText(result.range), 'color-mix');
+		assert.match(result.contents.value, /polar color space/);
+		assert.match(result.contents.value, /color_value\/color-mix/);
+		assert.deepEqual(hover('red'), hover('fill'));
+	});
+
+	test('color functions accept ASCII property casing without overriding exact provider entries', () => {
+		const provider = newCSSDataProvider({
+			version: 1.1,
+			properties: [
+				{ name: 'FiLl', description: 'Custom entry' },
+				{ name: '--accent', restrictions: ['color'] },
+				{ name: 'k', restrictions: ['color'] }
+			]
+		});
+		const ls = getCSSLanguageService({ customDataProviders: [provider] });
+		const hover = (property: string) => {
+			const text = `rect { ${property}: color-mix(in srgb, red, blue); }`;
+			const document = TextDocument.create('test://foo/bar.css', 'css', 1, text);
+			return ls.doHover(document, document.positionAt(text.indexOf('color-mix')), ls.parseStylesheet(document));
+		};
+		assert.deepEqual(hover('FILL'), hover('fill'));
+		assert.deepEqual(hover('FiLl')?.contents, { kind: 'markdown', value: 'Custom entry' });
+		assert.strictEqual(hover('--ACCENT'), null);
+		assert.strictEqual(hover('K'), null);
+	});
+
+	test('color function hover respects documentation settings', () => {
+		assertHover('a { color: var(--accent, R|GB(from red r g b)) }', {
+			contents: { kind: 'markdown', value: '[MDN Reference](https://developer.mozilla.org/docs/Web/CSS/Reference/Values/color_value/rgb)' }
+		}, 'css', { documentation: false });
+	});
+
+	test('unrelated and locally defined functions keep the property hover', () => {
+		const ls = getSCSSLanguageService();
+		for (const [languageId, text] of [
+			['scss', 'a { width: rgb(1, 2, 3) }'],
+			['scss', 'a { color: theme.rgb(1, 2, 3) }'],
+			['scss', '@function rgb($r, $g, $b) { @return red; } a { color: rgb(1, 2, 3) }'],
+			['vue', '@function rgb($r, $g, $b) { @return red; } a { color: rgb(1, 2, 3) }']
+		]) {
+			const document = TextDocument.create(`test://foo/bar.${languageId}`, languageId, 1, text);
+			const sheet = ls.parseStylesheet(document);
+			const hover = (offset: number) => ls.doHover(document, document.positionAt(offset), sheet);
+			const property = hover(text.lastIndexOf(':') - 1);
+			assert.ok(property);
+			assert.deepEqual(hover(text.lastIndexOf('rgb') + 1), property);
+		}
+	});
+
 	test('basic', () => {
 		assertHover('.test { |color: blue; }', {
 			contents: {
