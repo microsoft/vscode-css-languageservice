@@ -811,7 +811,11 @@ export class Parser {
 			this.markError(atNode, ParseError.UnknownKeyword);
 		}
 
-		if (!node.setIdentifier(this._parseKeyframeIdent())) {
+		// A quoted keyframe name must not be empty. Escaped newlines do not add a character.
+		const isStringName = this.peek(TokenType.String) &&
+			this.scanner.substring(this.token.offset + 1, this.token.len - 2).replace(/\\(?:\r\n|[\r\n\f])/g, '').length > 0;
+		const name = isStringName ? this._parseStringLiteral() : this._parseKeyframeIdent();
+		if (!node.setIdentifier(name)) {
 			return this.finish(node, ParseError.IdentifierExpected, [TokenType.CurlyR]);
 		}
 

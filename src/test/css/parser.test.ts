@@ -10,7 +10,7 @@ import { Parser } from '../../parser/cssParser.js';
 import { TokenType } from '../../parser/cssScanner.js';
 import * as nodes from '../../parser/cssNodes.js';
 import { ParseError } from '../../parser/cssErrors.js';
-import { getCSSLanguageService, TextDocument } from '../../cssLanguageService.js';
+import { getCSSLanguageService, getLESSLanguageService, getSCSSLanguageService, TextDocument } from '../../cssLanguageService.js';
 import { assertError, assertFunction, assertNode, assertNoNode, assertType } from '../testUtil/parser.js';
 
 suite('CSS - Parser', () => {
@@ -138,6 +138,23 @@ suite('CSS - Parser', () => {
 		assertError('@keyframes name { 10% from { top: 0px; } }', parser, parser._parseKeyframe.bind(parser), ParseError.LeftCurlyExpected);
 		assertError('@keyframes name { 10% 20% { top: 0px; } }', parser, parser._parseKeyframe.bind(parser), ParseError.LeftCurlyExpected);
 		assertError('@keyframes name { from to { top: 0px; } }', parser, parser._parseKeyframe.bind(parser), ParseError.LeftCurlyExpected);
+	});
+
+	test('quoted @keyframes names', () => {
+		for (const [id, service] of [
+			['css', getCSSLanguageService()], ['less', getLESSLanguageService()], ['scss', getSCSSLanguageService()]
+		] as const) {
+			const errors = (name: string) => {
+				const text = `@keyframes ${name} { from { opacity: 0 } to { opacity: 1 } }`;
+				const doc = TextDocument.create(`test:///keyframes.${id}`, id, 1, text);
+				return service.doValidation(doc, service.parseStylesheet(doc)).map(d => d.code);
+			};
+			assert.deepStrictEqual(errors('"fade in"'), []);
+			assert.deepStrictEqual(errors("'none'"), []);
+			assert.ok(errors('""').includes(ParseError.IdentifierExpected.id));
+			assert.ok(errors('"' + '\\' + '\n' + '"').includes(ParseError.IdentifierExpected.id));
+			assert.ok(errors('"unfinished').includes(ParseError.IdentifierExpected.id));
+		}
 	});
 
 	test('@property', function () {
