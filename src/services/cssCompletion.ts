@@ -282,7 +282,14 @@ export class CSSCompletion {
 		return type === nodes.NodeType.Import;
 	}
 
+	private setLiteralEditFormat(result: CompletionList): void {
+		if (this.lsOptions.clientCapabilities?.textDocument?.completion?.completionItem?.snippetSupport === false) {
+			result.items.forEach(setPlainTextIfLiteral);
+		}
+	}
+
 	private finalize(result: CompletionList): CompletionList {
+		this.setLiteralEditFormat(result);
 		return result;
 	}
 
@@ -1271,4 +1278,14 @@ function getCurrentWord(document: TextDocument, offset: number): string {
 		i--;
 	}
 	return text.substring(i + 1, offset);
+}
+
+function setPlainTextIfLiteral(item: CompletionItem): void {
+	if (item.insertTextFormat !== InsertTextFormat.Snippet || !item.textEdit) {
+		return;
+	}
+	// A dollar may start a placeholder or variable. A backslash may escape snippet syntax.
+	if (!/[$\\]/.test(item.textEdit.newText)) {
+		item.insertTextFormat = InsertTextFormat.PlainText;
+	}
 }
