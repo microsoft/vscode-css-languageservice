@@ -117,6 +117,11 @@ export interface ClientCapabilities {
 			 */
 			completionItem?: {
 				/**
+				 * When false, literal completion edits without snippet syntax use
+				 * plain text. Items with placeholders keep their snippet format.
+				 */
+				snippetSupport?: boolean;
+				/**
 				 * Client supports the follow content formats for the documentation
 				 * property. The order describes the preferred format of the client.
 				 */
