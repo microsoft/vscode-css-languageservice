@@ -678,6 +678,10 @@ suite('SCSS - Parser', () => {
 		assertNode('selector { property: value; property: $value; }', parser, parser._parseRuleset.bind(parser));
 		assertNode('selector { property: value; @keyframes foo {} @-moz-keyframes foo {}}', parser, parser._parseRuleset.bind(parser));
 		assertNode('foo|bar { }', parser, parser._parseRuleset.bind(parser));
+		assertNode('selector { --property: #{$value}; }', parser, parser._parseRuleset.bind(parser));
+		assertNode('selector { --property: #{$value} }', parser, parser._parseRuleset.bind(parser));
+		assertNode('selector { --property: calc(#{$value} + 1px) }', parser, parser._parseRuleset.bind(parser));
+		assertNode('selector { --a: 1px; --b: #{$value} 2px }', parser, parser._parseRuleset.bind(parser));
 	});
 
 	test('Nested Ruleset', function () {

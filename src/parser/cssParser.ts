@@ -547,7 +547,7 @@ export class Parser {
 		const expression = this._parseExpr();
 		if (expression && !expression.isErroneous(true)) {
 			this._parsePrio();
-			if (this.peekOne(...(stopTokens || []), TokenType.SemiColon, TokenType.EOF)) {
+			if (this.peekOne(...(stopTokens || [TokenType.CurlyR]), TokenType.SemiColon, TokenType.EOF)) {
 				node.setValue(expression);
 				if (this.peek(TokenType.SemiColon)) {
 					node.semicolonPosition = this.token.offset; // not part of the declaration, but useful information for code assist
