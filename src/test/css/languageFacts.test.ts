@@ -190,11 +190,11 @@ suite('CSS - Language Facts', () => {
 		assertColor(parser, '#main { color: hsla(240 100% 50% / .05) }', 'hsl', colorFrom256RGB(0, 0, 255, 0.05));
 		assertColor(parser, '#main { color: hwb(120 0% 0% / .05) }', 'hwb', colorFrom256RGB(0, 255, 0, 0.05));
 		assertColor(parser, '#main { color: hwb(36 33% 35%) }', 'hwb', colorFrom256RGB(166, 133, 84));
-		assertColor(parser, '#main { color: lab(90 100 100) }', 'lab', colorFrom256RGB(255, 112, 0));
-		assertColor(parser, '#main { color: lab(90% 50 -50) }', 'lab', colorFrom256RGB(255, 195, 255));
-		assertColor(parser, '#main { color: lab(46.41 39.24 33.51) }', 'lab', colorFrom256RGB(180, 79, 56));
-		assertColor(parser, '#main { color: lab(46.41 -39.24 33.51) }', 'lab', colorFrom256RGB(50, 125, 50));
-		assertColor(parser, '#main { color: lch(46.41, 51.60, 139.50) }', 'lch', colorFrom256RGB(50, 125, 50));
+		assertColor(parser, '#main { color: lab(90 100 100) }', 'lab', colorFrom256RGB(255, 111, 11));
+		assertColor(parser, '#main { color: lab(90% 50 -50) }', 'lab', colorFrom256RGB(255, 191, 255));
+		assertColor(parser, '#main { color: lab(46.41 39.24 33.51) }', 'lab', colorFrom256RGB(176, 79, 56));
+		assertColor(parser, '#main { color: lab(46.41 -39.24 33.51) }', 'lab', colorFrom256RGB(40, 126, 48));
+		assertColor(parser, '#main { color: lch(46.41, 51.60, 139.50) }', 'lch', colorFrom256RGB(40, 126, 48));
 		assertColor(parser, '#main { color: oklab(62.8% 56.25% 31.5%) }', 'oklab', colorFrom256RGB(255, 0, 0));
 		assertColor(parser, '#main { color: oklab(62.796% 0.22486 0.12585) }', 'oklab', colorFrom256RGB(255, 0, 0));
 		assertColor(parser, '#main { color: oklab(.53376 .13032 -.21371) }', 'oklab', colorFrom256RGB(138, 43, 226));
@@ -321,10 +321,19 @@ suite('CSS - Language Facts', () => {
 	});
 
 	test('xyzFromLAB', function () {
-		// verified with https://www.colorspaceconverter.com/converter/lab-to-xyz
-		assertXYZValue(xyzFromLAB({ l: 46.41, a: -39.24, b: 33.51 }), { x: 9.22, y: 15.58, z: 5.54, alpha: 1 });
-		assertXYZValue(xyzFromLAB({ l: 50, a: -50, b: 50 }), { x: 9.8, y: 18.42, z: 3.53, alpha: 1 });
-		assertXYZValue(xyzFromLAB({ l: 90, a: 50, b: -50 }), { x: 99.03, y: 76.3, z: 171.63, alpha: 1 });
+		// CSS Lab to D65 XYZ reference values from Color.js
+		assertXYZValue(xyzFromLAB({ l: 46.41, a: -39.24, b: 33.51 }), { x: 8.85, y: 15.55, z: 5.38, alpha: 1 });
+		assertXYZValue(xyzFromLAB({ l: 50, a: -50, b: 50 }), { x: 9.25, y: 18.38, z: 3.31, alpha: 1 });
+		assertXYZValue(xyzFromLAB({ l: 90, a: 50, b: -50 }), { x: 102.47, y: 76.95, z: 172.7, alpha: 1 });
+	});
+
+	test('CSS Lab and LCH previews preserve the sRGB color and alpha', function () {
+		// Fixed D50 coordinates for #3366cc, not a round trip through our converter.
+		const blue = colorFrom256RGB(51, 102, 204, 0.5);
+		assert.deepStrictEqual(colorFromLAB(44.121, 10.9543, -59.0857, 0.5), blue);
+		assert.deepStrictEqual(colorFromLCH(44.12, 60.09, 280.5, 0.5), blue);
+		assert.deepStrictEqual(labFromColor(blue), { l: 44.12, a: 10.95, b: -59.09, alpha: 0.5 });
+		assert.strictEqual(xyzFromLAB({ l: 0, a: 0, b: 0, alpha: 0.5 }).alpha, 0.5);
 	});
 
 	test('xyzFromOKLAB', function () {
@@ -350,7 +359,7 @@ suite('CSS - Language Facts', () => {
 	});
 
 	test('LABToRGB', function () {
-		assertColorValue(colorFromLAB(46.41, -39.24, 33.51), colorFrom256RGB(50, 125, 50), 'lab(46.41, -39.24, 33.51)');
+		assertColorValue(colorFromLAB(46.41, -39.24, 33.51), colorFrom256RGB(40, 126, 48), 'lab(46.41, -39.24, 33.51)');
 	});
 
 	test('OKLABToRGB', function () {
@@ -362,7 +371,7 @@ suite('CSS - Language Facts', () => {
 		assertLABValue(labFromLCH(46.41, 51.60, 139.50), { l: 46.41, a: -39.24, b: 33.51, alpha: 1 });
 	});
 	test('LCHtoRGB', function () {
-		assertColorValue(colorFromLCH(46.41, 51.60, 139.50), colorFrom256RGB(50, 125, 50), 'lch(46.41, 51.60, 139.50)');
+		assertColorValue(colorFromLCH(46.41, 51.60, 139.50), colorFrom256RGB(40, 126, 48), 'lch(46.41, 51.60, 139.50)');
 	});
 
 	test('OKLCHtoRGB', function () {
@@ -371,7 +380,7 @@ suite('CSS - Language Facts', () => {
 	});
 
 	test('labFromColor', function () {
-		assertLABValue(labFromColor(colorFrom256RGB(50, 125, 50)), { l: 46.41, a: -39.24, b: 33.51, alpha: 1 });
+		assertLABValue(labFromColor(colorFrom256RGB(50, 125, 50)), { l: 46.45, a: -36.29, b: 32.89, alpha: 1 });
 	});
 
 	test('oklabFromColor', function () {
@@ -382,6 +391,6 @@ suite('CSS - Language Facts', () => {
 		assertXYZValue(RGBtoXYZ(colorFrom256RGB(50, 125, 50)), { x: 9.22, y: 15.58, z: 5.54, alpha: 1 });
 	});
 	test('RGBToLCH', function () {
-		assertLCHValue(lchFromColor(colorFrom256RGB(50, 125, 50)), { l: 46.41, c: 51.60, h: 139.50 });
+		assertLCHValue(lchFromColor(colorFrom256RGB(50, 125, 50)), { l: 46.45, c: 48.98, h: 137.81 });
 	});
 });

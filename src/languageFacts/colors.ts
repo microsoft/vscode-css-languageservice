@@ -558,31 +558,20 @@ export interface XYZ { x: number; y: number; z: number; alpha: number; }
 
 export interface RGB { r: number; g: number; b: number; alpha: number; }
 
+// CSS Lab and LCH use D50; the RGB conversion helpers use D65 XYZ on a 0–100 scale.
+const D50_WHITE: Vector3 = [100 * 0.3457 / 0.3585, 100, 100 * (1 - 0.3457 - 0.3585) / 0.3585];
+const LAB_EPSILON = 216 / 24389;
+const LAB_KAPPA = 24389 / 27;
+
 export function xyzFromLAB(lab: LAB): XYZ {
-	const xyz: XYZ = {
-		x: 0,
-		y: 0,
-		z: 0,
-		alpha: lab.alpha ?? 1
-	};
-	xyz.y = (lab.l + 16.0) / 116.0;
-	xyz.x = (lab.a / 500.0) + xyz.y;
-	xyz.z = xyz.y - (lab.b / 200.0);
-	let key: keyof XYZ;
-
-	for (key in xyz) {
-		let pow = xyz[key] * xyz[key] * xyz[key];
-		if (pow > 0.008856) {
-			xyz[key] = pow;
-		} else {
-			xyz[key] = (xyz[key] - 16.0 / 116.0) / 7.787;
-		}
-	}
-
-	xyz.x = xyz.x * 95.047;
-	xyz.y = xyz.y * 100.0;
-	xyz.z = xyz.z * 108.883;
-	return xyz;
+	const fy = (lab.l + 16) / 116;
+	const inverse = (t: number) => t ** 3 > LAB_EPSILON ? t ** 3 : (116 * t - 16) / LAB_KAPPA;
+	const [x, y, z] = multiplyMatrix(D50_TO_D65, [
+		inverse(fy + lab.a / 500) * D50_WHITE[0],
+		inverse(fy) * D50_WHITE[1],
+		inverse(fy - lab.b / 200) * D50_WHITE[2],
+	]);
+	return { x, y, z, alpha: lab.alpha ?? 1 };
 }
 
 export function xyzFromOKLAB(lab: LAB): XYZ {
@@ -668,27 +657,11 @@ export function RGBtoXYZ(rgba: Color): XYZ {
 }
 
 export function XYZtoLAB(xyz: XYZ, round: Boolean = true): LAB {
-	const ref_X = 95.047, ref_Y = 100.000, ref_Z = 108.883;
-
-	let x: number = xyz.x / ref_X,
-		y: number = xyz.y / ref_Y,
-		z: number = xyz.z / ref_Z;
-
-	if (x > 0.008856) {
-		x = Math.pow(x, 1 / 3);
-	} else {
-		x = (7.787 * x) + (16 / 116);
-	}
-	if (y > 0.008856) {
-		y = Math.pow(y, 1 / 3);
-	} else {
-		y = (7.787 * y) + (16 / 116);
-	}
-	if (z > 0.008856) {
-		z = Math.pow(z, 1 / 3);
-	} else {
-		z = (7.787 * z) + (16 / 116);
-	}
+	const d50 = multiplyMatrix(D65_TO_D50, [xyz.x, xyz.y, xyz.z]);
+	const [x, y, z] = d50.map((channel, i) => {
+		const t = channel / D50_WHITE[i];
+		return t > LAB_EPSILON ? Math.cbrt(t) : (LAB_KAPPA * t + 16) / 116;
+	});
 	const l: number = (116 * y) - 16,
 		a: number = 500 * (x - y),
 		b: number = 200 * (y - z);
@@ -748,9 +721,8 @@ export function XYZtoOKLAB(xyz: XYZ, round = true): LAB {
 }
 
 export function labFromColor(rgba: Color, round: Boolean = true): LAB {
-	const xyz: XYZ = RGBtoXYZ(rgba);
-	const lab: LAB = XYZtoLAB(xyz, round);
-	return lab;
+	const [x, y, z] = colorSpaceToXYZD65.srgb([rgba.red, rgba.green, rgba.blue]);
+	return XYZtoLAB({ x: x * 100, y: y * 100, z: z * 100, alpha: rgba.alpha }, round);
 }
 
 export function oklabFromColor(rgba: Color, round = true): LAB {
@@ -861,6 +833,12 @@ function multiplyMatrix(m: Matrix3, v: Vector3): Vector3 {
 }
 
 // Conversion matrices and transfer functions from https://www.w3.org/TR/css-color-4/#color-conversion-code
+const D65_TO_D50: Matrix3 = [
+	[1.0479297925449969, 0.022946870601609652, -0.05019226628920524],
+	[0.02962780877005599, 0.9904344267538799, -0.017073799063418826],
+	[-0.009243040646204504, 0.015055191490298152, 0.7518742814281371],
+];
+
 const D50_TO_D65: Matrix3 = [
 	[0.955473421488075, -0.02309845494876471, 0.06325924320057072],
 	[-0.0283697093338637, 1.0099953980813041, 0.021041441191917323],
