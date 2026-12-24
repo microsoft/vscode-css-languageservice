@@ -305,7 +305,7 @@ export class Symbols {
 				if (decl) {
 					const propertyName = decl.getNonPrefixedPropertyName();
 					if ((propertyName === 'animation' || propertyName === 'animation-name')
-						&& decl.getValue() && decl.getValue()!.offset === node.offset) {
+						&& isKeyframesName(node, decl.getValue(), propertyName === 'animation')) {
 						return [nodes.ReferenceType.Keyframe];
 					}
 				}
@@ -367,4 +367,27 @@ export class Symbols {
 		}
 		return null;
 	}
+}
+
+const animationKeywords = [
+	'auto',
+	'ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'step-start', 'step-end',
+	'infinite',
+	'normal', 'reverse', 'alternate', 'alternate-reverse',
+	'none', 'forwards', 'backwards', 'both',
+	'running', 'paused'
+];
+
+function isKeyframesName(node: nodes.Node, value: nodes.Node | undefined, isShorthand: boolean): boolean {
+	if (!value) {
+		return false;
+	}
+	if (value.offset === node.offset) {
+		return true;
+	}
+	if (node.parent?.parent?.parent !== value) {
+		return false;
+	}
+	const text = node.getText().toLowerCase();
+	return !isShorthand || !text.includes('\\') && !animationKeywords.includes(text);
 }
