@@ -370,6 +370,7 @@ export class Symbols {
 }
 
 const animationKeywords = [
+	'auto',
 	'ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear', 'step-start', 'step-end',
 	'infinite',
 	'normal', 'reverse', 'alternate', 'alternate-reverse',

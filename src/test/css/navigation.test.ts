@@ -163,6 +163,8 @@ suite('CSS - Navigation', () => {
 			assertHighlights(ls, '@keyframes e\\61se {}; #main { animation: 1s e\\61se other; }', 'e\\61se', 1, 1);
 			assertHighlights(ls, '@keyframes sp\\69n {}; #main { animation: sp\\69n 1s; }', 'sp\\69n', 2, 1);
 			assertHighlights(ls, '@keyframes ease {}; #main { animation-name: other, ease; }', 'ease', 2, 1);
+			assertHighlights(ls, '@keyframes auto {}; #main { animation: other auto; }', 'auto', 1, 1);
+			assertHighlights(ls, '@keyframes auto {}; #main { animation-name: other, auto; }', 'auto', 2, 1);
 		});
 
 		test('mark occurrences for variable defined in root and used in a rule', function () {
