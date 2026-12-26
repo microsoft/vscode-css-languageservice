@@ -106,7 +106,28 @@ export class SCSSParser extends cssParser.Parser {
 	}
 
 	public _parseMediaCondition(): nodes.Node | null {
-		return this._parseInterpolation() || super._parseMediaCondition();
+		// Same as the CSS version, but an interpolation can take the place of any <media-in-parens>,
+		// e.g. `screen and #{$query}` or `(min-width: 1px) and #{$query}`
+		const node = this.create(nodes.MediaCondition);
+
+		this.acceptIdent('not');
+		do {
+			if (node.addChild(this._parseInterpolation())) {
+				continue;
+			}
+			if (!this.accept(TokenType.ParenthesisL)) {
+				return this.finish(node, ParseError.LeftParenthesisExpected, [], [TokenType.CurlyL]);
+			}
+			if (this.peek(TokenType.ParenthesisL) || this.peekIdent('not')) {
+				node.addChild(this._parseMediaCondition());
+			} else {
+				node.addChild(this._parseMediaFeature());
+			}
+			if (!this.accept(TokenType.ParenthesisR)) {
+				return this.finish(node, ParseError.RightParenthesisExpected, [], [TokenType.CurlyL]);
+			}
+		} while (this.acceptIdent('and') || this.acceptIdent('or'));
+		return this.finish(node);
 	}
 
 	public _parseMediaFeatureRangeOperator(): boolean {

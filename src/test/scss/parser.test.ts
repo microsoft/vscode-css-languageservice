@@ -8,6 +8,7 @@
 import { suite, test } from 'node:test';
 import * as assert from 'node:assert';
 import { SCSSParser } from '../../parser/scssParser.js';
+import { Parser } from '../../parser/cssParser.js';
 import { ParseError } from '../../parser/cssErrors.js';
 import { SCSSParseError } from '../../parser/scssErrors.js';
 import { getSCSSLanguageService, TextDocument } from '../../cssLanguageService.js';
@@ -477,6 +478,16 @@ suite('SCSS - Parser', () => {
 		assertNode('@media screen and (list.nth(list.$query, 1): list.nth($query, 2)) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media screen and (nth(list.$query, 1): list.nth(list.$query, 2)) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media screen and (list.nth(list.$query, 1): list.nth(list.$query, 2)) { }', parser, parser._parseMedia.bind(parser));
+
+		// microsoft/vscode#144767: interpolation after `and` / `or` in a media condition
+		assertNode('@media screen and (max-width: 735px) and #{$query} {}', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@media (min-width: 1px) and #{$query} {}', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@media (min-width: 1px) or #{$query} {}', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@media screen and #{$query} and (max-width: 735px) {}', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@media (min-width: 1px) and #{$query} { .a { color: red; } } .b { color: blue; }', parser, parser._parseStylesheet.bind(parser));
+		assertError('@media (min-width: 1px) and foo {}', parser, parser._parseStylesheet.bind(parser), ParseError.LeftParenthesisExpected);
+		const cssParser = new Parser();
+		assertError('@media (min-width: 1px) and #{$query} {}', cssParser, cssParser._parseStylesheet.bind(cssParser), ParseError.LeftParenthesisExpected);
 	});
 
 	test('@keyframe', function () {
