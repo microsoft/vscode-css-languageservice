@@ -407,7 +407,15 @@ suite('CSS - Completion', () => {
 		});
 		await testCompletionFor('a { color: | } :root { --color-rgb: rgb(255 0 125 / 50%); }', {
 			items: [
-				{ label: '--color-rgb', kind: CompletionItemKind.Variable, resultText: 'a { color: var(--color-rgb) } :root { --color-rgb: rgb(255 0 125 / 50%); }' },
+				{ label: '--color-rgb', kind: CompletionItemKind.Color, resultText: 'a { color: var(--color-rgb) } :root { --color-rgb: rgb(255 0 125 / 50%); }' },
+			]
+		});
+		await testCompletionFor('a { color: | } :root { --color-rgba: rgba(255, 0, 0, 0.5); --color-hsl: hsl(120deg 100% 50%); --border-rgb: 1px solid rgb(255 0 0); --not-a-color: rgb(255 0); }', {
+			items: [
+				{ label: '--color-rgba', kind: CompletionItemKind.Color },
+				{ label: '--color-hsl', kind: CompletionItemKind.Color },
+				{ label: '--border-rgb', kind: CompletionItemKind.Variable },
+				{ label: '--not-a-color', kind: CompletionItemKind.Variable },
 			]
 		});
 		await testCompletionFor('a { color: | } :root { --border-rgb: solid rgb(255 0 125 / 50%) 2px; }', {
@@ -644,6 +652,20 @@ suite('CSS - Completion', () => {
 					label: '--foo',
 					documentation: '#bbb',
 					kind: CompletionItemKind.Color
+				}
+			]
+		});
+
+		await testCompletionFor('.foo { --foo: rgb(255, 0, 0); --bar: 1px solid hsl(0, 100%, 50%); color: var(|) }', {
+			items: [
+				{
+					label: '--foo',
+					documentation: 'rgb(255, 0, 0)',
+					kind: CompletionItemKind.Color
+				},
+				{
+					label: '--bar',
+					kind: CompletionItemKind.Variable
 				}
 			]
 		});

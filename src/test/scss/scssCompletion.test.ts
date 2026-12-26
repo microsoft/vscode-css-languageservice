@@ -65,6 +65,19 @@ suite('SCSS - Completions', () => {
 		});
 	});
 
+	test('color function variables have the Color kind', async () => {
+		await testCompletionFor('$hex: #f00; $rgb: rgb(255,0,0); $rgba: rgba(255, 0, 0, 0.5); $hsl: hsl(0, 100%, 50%); $shadow: 0 0 1px rgb(0,0,0); $computed: rgb($r, 0, 0); body { color: $|', {
+			items: [
+				{ label: '$hex', kind: CompletionItemKind.Color },
+				{ label: '$rgb', kind: CompletionItemKind.Color },
+				{ label: '$rgba', kind: CompletionItemKind.Color },
+				{ label: '$hsl', kind: CompletionItemKind.Color },
+				{ label: '$shadow', kind: CompletionItemKind.Variable },
+				{ label: '$computed', kind: CompletionItemKind.Variable },
+			]
+		});
+	});
+
 	test('stylesheet', async () => {
 		await testCompletionFor('$i: 0; body { width: |', {
 			items: [
