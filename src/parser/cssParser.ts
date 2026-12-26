@@ -1630,6 +1630,15 @@ export class Parser {
 				this.consumeToken();
 				continue;
 			}
+			if (this.peekRegExp(TokenType.Ident, /^url(-prefix)?$/i)) {
+				// Read url() as a whole so that `//` in an unquoted URL is not scanned as a comment (SCSS, Less).
+				const pos = this.mark();
+				const url = this._parseURILiteral();
+				if (url && !url.isErroneous()) {
+					continue;
+				}
+				this.restoreAtMark(pos);
+			}
 			switch (this.token.type) {
 				case TokenType.SemiColon:
 					if (isTopLevel()) {

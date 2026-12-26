@@ -374,6 +374,18 @@ suite('LESS - Parser', () => {
 		assertError('url(http://msft.com\')', parser, parser._parseURILiteral.bind(parser), ParseError.RightParenthesisExpected);
 	});
 
+	test('unknown at-rule with url containing //', function () {
+		const parser = new LESSParser();
+		assertNode('@test url(https://example.com);', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@test url(https://example.com); .a { color: red; }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@test url(//example.com/a.css) screen { .a { color: red; } }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a { @test url(https://example.com); color: red; }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@test url("https://example.com");', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a { @test url(\'https://example.com\'); }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('@test url(https://example.com) // comment\n;', parser, parser._parseStylesheet.bind(parser));
+		assertError('@test url(https://example.com', parser, parser._parseStylesheet.bind(parser), ParseError.RightParenthesisExpected);
+	});
+
 	test('@plugin', function () {
 		const parser = new LESSParser();
 		assertNode('@plugin "my-plugin";', parser, parser._parseStylesheet.bind(parser));
