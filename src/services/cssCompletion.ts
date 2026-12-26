@@ -19,6 +19,7 @@ import { isDefined } from '../utils/objects.js';
 import { CSSDataManager } from '../languageFacts/dataManager.js';
 import { PathCompletionParticipant } from './pathCompletion.js';
 import { IToken, Scanner, TokenType } from '../parser/cssScanner.js';
+import { Parser } from '../parser/cssParser.js';
 
 const SnippetFormat = InsertTextFormat.Snippet;
 
@@ -518,7 +519,7 @@ export class CSSCompletion {
 				sortText: SortTexts.Variable
 			};
 
-			if (typeof completionItem.documentation === 'string' && languageFacts.isColorString(completionItem.documentation)) {
+			if (isColorVariableValue(symbol.value)) {
 				completionItem.kind = CompletionItemKind.Color;
 			}
 
@@ -548,7 +549,7 @@ export class CSSCompletion {
 					textEdit: TextEdit.replace(this.getCompletionRange(null), symbol.name),
 					kind: CompletionItemKind.Variable
 				};
-				if (typeof completionItem.documentation === 'string' && languageFacts.isColorString(completionItem.documentation)) {
+				if (isColorVariableValue(symbol.value)) {
 					completionItem.kind = CompletionItemKind.Color;
 				}
 
@@ -1181,6 +1182,22 @@ function isDeprecated(entry: languageFacts.IEntry2): boolean {
 	}
 
 	return false;
+}
+
+/**
+ * Whether a variable value is a single color: a hex color, a color keyword
+ * or a color function like `rgb(255, 0, 0)` that resolves to a color.
+ */
+function isColorVariableValue(value: string | undefined): boolean {
+	if (!value) {
+		return false;
+	}
+	if (languageFacts.isColorString(value)) {
+		return true;
+	}
+	const parser = new Parser();
+	const node = parser.internalParse(value.trim(), parser._parseFunction);
+	return !!node && !node.isErroneous(true) && parser.peek(TokenType.EOF) && languageFacts.getColorValue(node) !== null;
 }
 
 class Set {

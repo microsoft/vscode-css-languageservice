@@ -6,7 +6,7 @@
 
 import { suite, test } from 'node:test';
 import { testCompletionFor as testCSSCompletionFor, ExpectedCompetions } from '../testUtil/completion.js';
-import { LanguageSettings, Position } from '../../cssLanguageService.js';
+import { CompletionItemKind, LanguageSettings, Position } from '../../cssLanguageService.js';
 import { newRange } from '../testUtil/navigation.js';
 
 function testCompletionFor(
@@ -90,6 +90,16 @@ suite('LESS - Completions', () => {
 		await testCompletionFor('.foo { mask: no|', { // bug 76572
 			items: [
 				{ label: 'round' }
+			]
+		});
+	});
+
+	test('color function variables have the Color kind', async () => {
+		await testCompletionFor('@rgba: rgba(255, 0, 0, 0.5); @hsl: hsl(0, 100%, 50%); @width: 10px; body { color: @|', {
+			items: [
+				{ label: '@rgba', kind: CompletionItemKind.Color },
+				{ label: '@hsl', kind: CompletionItemKind.Color },
+				{ label: '@width', kind: CompletionItemKind.Variable },
 			]
 		});
 	});
