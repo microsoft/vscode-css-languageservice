@@ -201,6 +201,10 @@ function limitFoldingRanges(ranges: FoldingRange[], context: { rangeLimit?: numb
 	const validRanges: FoldingRange[] = [];
 	const endLines: number[] = [];
 	sortedRanges.forEach(r => {
+		const previousRange = validRanges[validRanges.length - 1];
+		if (previousRange && previousRange.startLine === r.startLine && previousRange.endLine === r.endLine) {
+			return;
+		}
 		while (endLines.length > 0 && r.startLine >= endLines[endLines.length - 1]) {
 			endLines.pop();
 		}

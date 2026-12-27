@@ -261,6 +261,20 @@ suite('CSS Folding - maxRanges', () => {
 		];
 		assertRanges(input, [r(0, 4, 'region')], 'css', 1);
 	});
+
+	test('Identical comment and rule ranges count only once toward the limit', () => {
+		const input = [
+			/*0*/'.a { /* note',
+			/*1*/'  more */',
+			/*2*/'}',
+			/*3*/'.b {',
+			/*4*/'  color: red;',
+			/*5*/'}'
+		];
+		for (const languageId of ['css', 'scss', 'less']) {
+			assertRanges(input, [r(0, 1, 'comment'), r(3, 4)], languageId, 2);
+		}
+	});
 });
 
 
