@@ -86,7 +86,7 @@ export class SCSSNavigation extends CSSNavigation {
 			exports?: PackageExport
 		};
 		try {
-			packageJson = JSON.parse(packageJsonContent);
+			packageJson = JSON.parse(packageJsonContent) ?? {};
 		} catch (e) {
 			// problems parsing package.json
 			return undefined;
@@ -106,16 +106,20 @@ export class SCSSNavigation extends CSSNavigation {
 			// However, they need to be relative (start with ./).
 			const lookupSubpath = subpath.endsWith('.scss') ? `./${subpath.replace('.scss', '')}` : `./${subpath}`;
 			const lookupSubpathScss = subpath.endsWith('.scss') ? `./${subpath}` : `./${subpath}.scss`;
-			const subpathExport = exportsMap[lookupSubpathScss] ?? exportsMap[lookupSubpath];
+			// A `null` entry excludes the subpath, so only fall through when the key is missing
+			const subpathExport = exportsMap[lookupSubpathScss] !== undefined ? exportsMap[lookupSubpathScss] : exportsMap[lookupSubpath];
 			if (subpathExport !== undefined) {
 				return this.resolveExportEntry(modulePath, getStylesheetEntry(subpathExport));
 			}
 			// We have a subpath, but found no matches on direct lookup.
 			// It may be a [subpath pattern](https://nodejs.org/api/packages.html#subpath-patterns).
-			// Like Node, try the pattern with the longest prefix first.
+			// Like Node, the longest prefix wins, then the longest pattern.
+			// `.scss` is optional in the import, so it only counts to break a tie.
 			const patterns = Object.keys(exportsMap)
 				.filter(key => key.includes('*'))
-				.sort((a, b) => b.indexOf('*') - a.indexOf('*'));
+				.sort((a, b) => b.indexOf('*') - a.indexOf('*')
+					|| b.replace('.scss', '').length - a.replace('.scss', '').length
+					|| b.length - a.length);
 			for (const pattern of patterns) {
 				// Patterns may also be without `.scss` on the left side, so compare without on both sides
 				const re = new RegExp(`^${convertSimple2RegExpPattern(pattern.replace('.scss', '')).replace(/\.\*/g, '(.*)')}$`);
@@ -124,12 +128,10 @@ export class SCSSNavigation extends CSSNavigation {
 					continue;
 				}
 				// The right-hand side of a subpath pattern is also a pattern.
-				// Replace the pattern with the match from our regexp capture group above.
-				const entry = getStylesheetEntry(exportsMap[pattern])?.replace('*', match[1]);
-				const entryPath = await this.resolveExportEntry(modulePath, entry);
-				if (entryPath) {
-					return entryPath;
-				}
+				// Replace every `*` with the match from our regexp capture group above.
+				const entry = getStylesheetEntry(exportsMap[pattern])?.replace(/\*/g, () => match[1]);
+				// Only the best match counts: a `null` target must not fall through to a broader pattern.
+				return this.resolveExportEntry(modulePath, entry);
 			}
 		} else if (!subpath && (packageJson.sass || packageJson.style)) {
 			// Fall back to a direct lookup on `sass` and `style` on package root
