@@ -335,6 +335,68 @@ suite('SCSS - Navigation', () => {
 			);
 		});
 
+		test('SCSS node package resolving through exports without the pkg: prefix', async () => {
+			let ls = getSCSSLS();
+			let testUri = getTestResource('about.scss');
+			let workspaceFolder = getTestResource('');
+
+			async function assertUseLink(url: string, target: string) {
+				const quoted = `"${url}"`;
+				await assertLinks(ls, `@use ${quoted}`,
+					[{ range: newRange(5, 5 + quoted.length), target: getTestResource(target) }], 'scss', testUri, workspaceFolder
+				);
+			}
+
+			// A string subpath pattern pointing into a build folder: "./static/*": "./build/static/*"
+			await assertUseLink('@foo/build-exports/static/styles/theme', 'node_modules/@foo/build-exports/build/static/styles/theme.scss');
+			await assertUseLink('@foo/build-exports/static/styles/theme.scss', 'node_modules/@foo/build-exports/build/static/styles/theme.scss');
+			// The expanded pattern has no file extension, so partials and nested paths are resolved like Sass does
+			await assertUseLink('@foo/build-exports/static/styles/mixins', 'node_modules/@foo/build-exports/build/static/styles/_mixins.scss');
+			await assertUseLink('@foo/build-exports/static/styles/constants/colors', 'node_modules/@foo/build-exports/build/static/styles/constants/colors.scss');
+			// Conditional exports and the root export work without the prefix as well
+			await assertUseLink('@foo/build-exports/theme', 'node_modules/@foo/build-exports/build/static/styles/theme.scss');
+			await assertUseLink('@foo/build-exports', 'node_modules/@foo/build-exports/build/static/styles/_index.scss');
+			// "./node/*": "./build/node/*.js" is no stylesheet, so the plain node_modules path is used as before
+			await assertUseLink('@foo/build-exports/node/helpers', 'node_modules/@foo/build-exports/node/helpers');
+			// The pkg: prefix supports string subpath patterns too
+			await assertUseLink('pkg:@foo/build-exports/static/styles/theme', 'node_modules/@foo/build-exports/build/static/styles/theme.scss');
+		});
+
+		test('SCSS node package exports pattern precedence and exclusions', async () => {
+			let ls = getSCSSLS();
+			let testUri = getTestResource('about.scss');
+			let workspaceFolder = getTestResource('');
+			const pkg = '@foo/export-patterns';
+
+			async function assertUseLink(url: string, target: string | undefined) {
+				const quoted = `"${url}"`;
+				await assertLinks(ls, `@use ${quoted}`,
+					target ? [{ range: newRange(5, 5 + quoted.length), target: getTestResource(`node_modules/${pkg}/${target}`) }] : [], 'scss', testUri, workspaceFolder
+				);
+			}
+
+			for (const prefix of ['', 'pkg:']) {
+				await assertUseLink(`${prefix}${pkg}/styles/b`, 'general/b.scss');
+				// "./styles/*-theme" is more specific than "./styles/*", although both have the same prefix
+				await assertUseLink(`${prefix}${pkg}/styles/a-theme`, 'special/a.scss');
+				// The `.scss` suffix is optional in the import, so it makes a pattern more specific only as a tie-breaker
+				await assertUseLink(`${prefix}${pkg}/mixed/b`, 'general/b.scss');
+				await assertUseLink(`${prefix}${pkg}/mixed/a-me`, 'special/a.scss');
+				// Every `*` in the target is replaced
+				await assertUseLink(`${prefix}${pkg}/themes/dark`, 'themes/dark/dark.scss');
+			}
+			// A `null` target excludes the subpath and must not fall through to "./styles/*"
+			for (const subpath of ['styles/private/a', 'styles/closed', 'styles/closed.scss']) {
+				await assertUseLink(`pkg:${pkg}/${subpath}`, undefined);
+				// Without the prefix the plain node_modules path is used as before
+				await assertUseLink(`${pkg}/${subpath}`, subpath);
+			}
+			// A package.json without an object must not break the links of the document
+			await assertLinks(ls, '@use "@foo/null-package/a"',
+				[{ range: newRange(5, 26), target: getTestResource('node_modules/@foo/null-package/a') }], 'scss', testUri, workspaceFolder
+			);
+		});
+
 	});
 
 	suite('Symbols', () => {
