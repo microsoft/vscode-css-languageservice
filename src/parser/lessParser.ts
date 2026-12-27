@@ -113,6 +113,10 @@ export class LESSParser extends cssParser.Parser {
 		return this._parseIdent() || this._parseVariable();
 	}
 
+	public _parseMediaFeatureValue(): nodes.Node | null {
+		return this._parseRatio() || this._parseArithmeticExpression(); // e.g. (max-width: @breakpoint - 1px)
+	}
+
 	public _parseVariableDeclaration(panic: TokenType[] = []): nodes.VariableDeclaration | null {
 		const node = <nodes.VariableDeclaration>this.create(nodes.VariableDeclaration);
 		const mark = this.mark();

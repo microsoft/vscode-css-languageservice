@@ -1312,6 +1312,22 @@ export class Parser {
 		return this._parseRatio() || this._parseTermExpression();
 	}
 
+	public _parseArithmeticExpression(): nodes.Node | null {
+		// terms joined by + - * /, but not by the comparison operators of a media feature range
+		let node = this._parseTermExpression();
+		while (node && (this.peekDelim('+') || this.peekDelim('-') || this.peekDelim('*') || this.peekDelim('/'))) {
+			const expression = this.create(nodes.BinaryExpression);
+			expression.offset = node.offset;
+			expression.setLeft(node);
+			expression.setOperator(this._parseOperator());
+			if (!expression.setRight(this._parseTermExpression())) {
+				return this.finish(expression, ParseError.TermExpected);
+			}
+			node = this.finish(expression);
+		}
+		return node;
+	}
+
 	public _parseScope(): nodes.Node | null {
 		// @scope [<scope-limits>]? { <block-contents> }
 		if (!this.peekKeyword('@scope')) {
