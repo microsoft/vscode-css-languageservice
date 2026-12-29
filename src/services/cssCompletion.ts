@@ -366,6 +366,10 @@ export class CSSCompletion {
 		return this.documentSettings?.triggerPropertyValueCompletion ?? true;
 	}
 
+	private get isCustomPropertyCompletionEnabled(): boolean {
+		return this.documentSettings?.suggestCustomProperties ?? this.defaultSettings?.suggestCustomProperties ?? true;
+	}
+
 	private get isCompletePropertyWithSemicolonEnabled(): boolean {
 		return this.documentSettings?.completePropertyWithSemicolon ?? true;
 	}
@@ -509,7 +513,11 @@ export class CSSCompletion {
 	public getVariableProposals(existingNode: nodes.Node | null, result: CompletionList): CompletionList {
 		const symbols = this.getSymbolContext().findSymbolsAtOffset(this.offset, nodes.ReferenceType.Variable);
 		for (const symbol of symbols) {
-			const insertText = strings.startsWith(symbol.name, '--') ? `var(${symbol.name})` : symbol.name;
+			const isCustomProperty = strings.startsWith(symbol.name, '--');
+			if (isCustomProperty && !this.isCustomPropertyCompletionEnabled) {
+				continue;
+			}
+			const insertText = isCustomProperty ? `var(${symbol.name})` : symbol.name;
 			const completionItem: CompletionItem = {
 				label: symbol.name,
 				documentation: symbol.value ? strings.getLimitedString(symbol.value) : symbol.value,
@@ -535,6 +543,9 @@ export class CSSCompletion {
 	}
 
 	public getVariableProposalsForCSSVarFunction(result: CompletionList): CompletionList {
+		if (!this.isCustomPropertyCompletionEnabled) {
+			return result;
+		}
 		const allReferencedVariables = new Set();
 		this.styleSheet.acceptVisitor(new VariableCollector(allReferencedVariables, this.offset));
 
