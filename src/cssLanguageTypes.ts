@@ -40,6 +40,8 @@ export type LintSettings = { [key: string]: any };
 export interface CompletionSettings {
 	triggerPropertyValueCompletion: boolean;
 	completePropertyWithSemicolon?: boolean;
+	/** Suggest CSS custom properties in values and var(). Defaults to true. */
+	suggestCustomProperties?: boolean;
 }
 
 export interface LanguageSettings {

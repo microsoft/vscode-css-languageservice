@@ -359,6 +359,42 @@ suite('CSS - Completion', () => {
 			]
 		});
 	});
+	test('custom property suggestions can be disabled in property values', async function () {
+		const settings = { completion: { triggerPropertyValueCompletion: true, suggestCustomProperties: false } };
+		await testCompletionFor(':root { --myvar: red; } body { color: |', {
+			items: [{ label: '--myvar', notAvailable: true }, { label: 'red' }]
+		}, settings);
+	});
+
+	test('disabling custom properties skips declared and referenced names inside var()', async function () {
+		const settings = { completion: { triggerPropertyValueCompletion: true, suggestCustomProperties: false } };
+		await testCompletionFor(':root { --myvar: red; } a { color: var(--external); } body { color: var(|', {
+			items: [{ label: '--myvar', notAvailable: true }, { label: '--external', notAvailable: true }]
+		}, settings);
+	});
+
+	test('disabling custom properties preserves preprocessor variables', async function () {
+		const settings = { completion: { triggerPropertyValueCompletion: true, suggestCustomProperties: false } };
+		for (const [language, variable] of [['scss', '$accent'], ['less', '@accent']]) {
+			await testCompletionFor(`${variable}: red; :root { --myvar: red; } a { color: |`, {
+				items: [{ label: '--myvar', notAvailable: true }, { label: variable }]
+			}, settings, `test://test/test.${language}`);
+		}
+	});
+
+	test('per-call settings can re-enable configured custom property suggestions', function () {
+		const ls = getCSSLanguageService();
+		ls.configure({ completion: { triggerPropertyValueCompletion: true, suggestCustomProperties: false } });
+		const text = ':root { --theme: red; } a { color: var(';
+		const document = TextDocument.create('test://test/test.css', 'css', 1, text);
+		const position = document.positionAt(text.length);
+		const stylesheet = ls.parseStylesheet(document);
+		const hasTheme = (list: CompletionList) => list.items.some(item => item.label === '--theme');
+		assert.ok(!hasTheme(ls.doComplete(document, position, stylesheet)));
+		assert.ok(hasTheme(ls.doComplete(document, position, stylesheet, { triggerPropertyValueCompletion: true, suggestCustomProperties: true })));
+		assert.ok(!hasTheme(ls.doComplete(document, position, stylesheet)));
+	});
+
 	test('variables', async function () {
 		await testCompletionFor(':root { --myvar: red; } body { color: |', {
 			items: [
