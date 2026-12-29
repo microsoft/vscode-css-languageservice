@@ -64,6 +64,12 @@ suite('CSS - Code Actions', () => {
 		}
 	};
 
+	test('Suggest standard properties for uppercase typos', () => {
+		testCodeActions('body { DISPLAI: inline }', 'DISPLAI', [
+			{ title: 'Rename to \'display\'', content: 'body { display: inline }' }
+		]);
+	});
+
 	test('Unknown Properties', async function () {
 		testCodeActions('body { /*here*/displai: inline }', '/*here*/', [
 			{ title: 'Rename to \'display\'', content: 'body { /*here*/display: inline }' }

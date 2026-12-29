@@ -43,11 +43,11 @@ export class CSSCodeActions {
 			score: number;
 		}
 
-		const propertyName = property.getName();
+		const propertyName = property.getName().toLowerCase();
 		const candidates: RankedProperty[] = [];
 
 		this.cssDataManager.getProperties().forEach(p => {
-			const score = difference(propertyName, p.name);
+			const score = difference(propertyName, p.name.toLowerCase());
 			if (score >= propertyName.length / 2 /*score_lim*/) {
 				candidates.push({ property: p.name, score });
 			}
