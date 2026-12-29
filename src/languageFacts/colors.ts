@@ -757,7 +757,8 @@ export function oklabFromColor(rgba: Color, round = true): LAB {
 	const xyz: XYZ = RGBtoXYZ(rgba);
 	const lab: LAB = XYZtoOKLAB(xyz, round);
 	// Convert lightness to a percentage of oklab
-	return { ...lab, l: lab.l * 100 };
+	const l = lab.l * 100;
+	return { ...lab, l: round ? Number(l.toFixed(3)) : l };
 }
 
 /**
