@@ -5,7 +5,7 @@
 'use strict';
 
 import * as nodes from '../../parser/cssNodes.js';
-import { assertSymbolsInScope, assertScopesAndSymbols, assertHighlights, assertColorSymbols, assertLinks, newRange, getTestResource, assertDocumentSymbols } from '../testUtil/navigation.js';
+import { assertSymbolsInScope, assertScopesAndSymbols, assertHighlights, assertColorSymbols, assertLinks, newRange, getTestResource, assertDocumentSymbols, assertSymbolInfos } from '../testUtil/navigation.js';
 import { getSCSSLanguageService, DocumentLink, TextDocument, SymbolKind, LanguageSettings } from '../../cssLanguageService.js';
 import { suite, test } from 'node:test';
 import * as assert from 'node:assert';
@@ -338,6 +338,95 @@ suite('SCSS - Navigation', () => {
 	});
 
 	suite('Symbols', () => {
+
+		for (const [header, name] of [
+			['@include tablet', '@include tablet'],
+			['@include tablet(30em)', '@include tablet'],
+			['@include devices.tablet(30em)', '@include devices.tablet'],
+			['@include tablet using ($width)', '@include tablet'],
+		]) {
+			test(`include block document symbols: ${header}`, () => {
+				const input = `${header} { .box {} }`;
+				const selectorOffset = input.indexOf('.box');
+				const identifierOffset = input.indexOf('tablet');
+				assertDocumentSymbols(getSCSSLS(), input, [{
+					name, kind: SymbolKind.Module, range: newRange(0, input.length), selectionRange: newRange(identifierOffset, identifierOffset + 6),
+					children: [{ name: '.box', kind: SymbolKind.Class, range: newRange(selectorOffset, selectorOffset + 7), selectionRange: newRange(selectorOffset, selectorOffset + 4) }]
+				}], 'scss');
+			});
+
+			test(`include block flat symbols: ${header}`, () => {
+				const input = `${header} { .box {} }`;
+				const selectorOffset = input.indexOf('.box');
+				assertSymbolInfos(getSCSSLS(), input, [
+					{ name, kind: SymbolKind.Module, location: { uri: 'test://test/test.scss', range: newRange(0, input.length) } },
+					{ name: '.box', kind: SymbolKind.Class, location: { uri: 'test://test/test.scss', range: newRange(selectorOffset, selectorOffset + 7) } },
+				], 'scss');
+			});
+		}
+
+		for (const include of ['@include tablet;', '@include tablet(30em);', '@include devices.tablet(30em);']) {
+			test(`include without a content block has no outline symbol: ${include}`, () => {
+				assertDocumentSymbols(getSCSSLS(), include, [], 'scss');
+				assertSymbolInfos(getSCSSLS(), include, [], 'scss');
+			});
+		}
+
+		test('empty include content block has an outline symbol', () => {
+			assertDocumentSymbols(getSCSSLS(), '@include tablet {}', [{
+				name: '@include tablet', kind: SymbolKind.Module, range: newRange(0, 18), selectionRange: newRange(9, 15)
+			}], 'scss');
+		});
+
+		test('include blocks nest inside selectors and contain nested includes', () => {
+			const input = '.outer { @include tablet { @include dark-mode { .box {} } } }';
+			const tablet = input.indexOf('@include tablet');
+			const dark = input.indexOf('@include dark-mode');
+			const box = input.indexOf('.box');
+			assertDocumentSymbols(getSCSSLS(), input, [{
+				name: '.outer', kind: SymbolKind.Class, range: newRange(0, input.length), selectionRange: newRange(0, 6),
+				children: [{
+					name: '@include tablet', kind: SymbolKind.Module, range: newRange(tablet, input.length - 2), selectionRange: newRange(tablet + 9, tablet + 15),
+					children: [{
+						name: '@include dark-mode', kind: SymbolKind.Module, range: newRange(dark, input.length - 4), selectionRange: newRange(dark + 9, dark + 18),
+						children: [{ name: '.box', kind: SymbolKind.Class, range: newRange(box, box + 7), selectionRange: newRange(box, box + 4) }]
+					}]
+				}]
+			}], 'scss');
+		});
+
+		test('selectors after an include block remain siblings', () => {
+			const input = '@include tablet { .box {} } .after {}';
+			const after = input.indexOf('.after');
+			assertDocumentSymbols(getSCSSLS(), input, [
+				{
+					name: '@include tablet', kind: SymbolKind.Module, range: newRange(0, after - 1), selectionRange: newRange(9, 15),
+					children: [{ name: '.box', kind: SymbolKind.Class, range: newRange(18, 25), selectionRange: newRange(18, 22) }]
+				},
+				{ name: '.after', kind: SymbolKind.Class, range: newRange(after, input.length), selectionRange: newRange(after, after + 6) }
+			], 'scss');
+		});
+
+		test('multiline include block ranges and selection ranges', () => {
+			const input = '@include devices.tablet(30em) {\n  .box {}\n}';
+			const ls = getSCSSLS();
+			const document = TextDocument.create('test://test/test.scss', 'scss', 0, input);
+			const symbols = ls.findDocumentSymbols2(document, ls.parseStylesheet(document));
+			assert.deepEqual(symbols, [{
+				name: '@include devices.tablet', kind: SymbolKind.Module,
+				range: { start: { line: 0, character: 0 }, end: { line: 2, character: 1 } },
+				selectionRange: newRange(17, 23),
+				children: [{
+					name: '.box', kind: SymbolKind.Class,
+					range: { start: { line: 1, character: 2 }, end: { line: 1, character: 9 } },
+					selectionRange: { start: { line: 1, character: 2 }, end: { line: 1, character: 6 } }
+				}]
+			}]);
+		});
+
+		test('include using parameters without a body has no outline symbol', () => {
+			assertDocumentSymbols(getSCSSLS(), '@include tablet using ($width)', [], 'scss');
+		});
 
 		test('scss document symbols', () => {
 			const ls = getSCSSLS();
