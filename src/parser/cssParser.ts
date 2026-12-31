@@ -1146,17 +1146,60 @@ export class Parser {
 		return this.finish(node);
 	}
 
-	public _parseRatio(): nodes.Node | null {
+	private static readonly _mathFunctions = /^(calc|min|max|clamp|round|mod|rem|sin|cos|tan|asin|acos|atan|atan2|pow|sqrt|hypot|log|exp|abs|sign)$/i;
+
+	private _isMathFunction(): boolean {
+		return this.peekRegExp(TokenType.Ident, Parser._mathFunctions);
+	}
+
+	private _recoverFunction(pos: IMark): void {
+		this.restoreAtMark(pos);
+		this.consumeToken(); // function identifier
+		if (!this.accept(TokenType.ParenthesisL)) {
+			return;
+		}
+		let depth = 1;
+		while (depth > 0 && this.token.type !== TokenType.EOF && this.token.type !== TokenType.CurlyL && this.token.type !== TokenType.CurlyR) {
+			if (this.token.type === TokenType.ParenthesisL) {
+				depth++;
+			} else if (this.token.type === TokenType.ParenthesisR) {
+				depth--;
+			}
+			this.consumeToken();
+		}
+	}
+
+	private _parseRatioOperand(): nodes.Node | null {
+		const numeric = this._parseNumeric();
+		if (numeric) {
+			return numeric;
+		}
+		if (!this._isMathFunction()) {
+			return null;
+		}
 		const pos = this.mark();
-		const node = this.create(nodes.RatioValue);
-		if (!this._parseNumeric()) {
+		const fn = this._parseFunction();
+		if (fn && fn.isErroneous(true)) {
+			this._recoverFunction(pos);
+		}
+		return fn;
+	}
+
+	public _parseRatio(numerator?: nodes.Node): nodes.Node | null {
+		const pos = this.mark();
+		const first = numerator || this._parseRatioOperand();
+		if (!first) {
 			return null;
 		}
 		if (!this.acceptDelim('/')) {
-			this.restoreAtMark(pos);
+			if (!numerator) {
+				this.restoreAtMark(pos);
+			}
 			return null;
 		}
-		if (!this._parseNumeric()) {
+		const node = new nodes.RatioValue(first.offset, first.length);
+		node.addChild(first);
+		if (!node.addChild(this._parseRatioOperand())) {
 			return this.finish(node, ParseError.NumberExpected);
 		}
 		return this.finish(node);
@@ -1249,7 +1292,7 @@ export class Parser {
 	}
 
 	public _parseMediaFeature(): nodes.Node | null {
-		const resyncStopToken = [TokenType.ParenthesisR];
+		const resyncStopToken = [TokenType.ParenthesisR, TokenType.CurlyL];
 
 		const node = this.create(nodes.MediaFeature);
 		// <media-feature> = ( [ <mf-plain> | <mf-boolean> | <mf-range> ] )
@@ -1257,7 +1300,20 @@ export class Parser {
 		// <mf-boolean> = <mf-name>
 		// <mf-range> = <mf-name> [ '<' | '>' ]? '='? <mf-value> | <mf-value> [ '<' | '>' ]? '='? <mf-name> | <mf-value> '<' '='? <mf-name> '<' '='? <mf-value> | <mf-value> '>' '='? <mf-name> '>' '='? <mf-value>
 
-		if (node.addChild(this._parseMediaFeatureName())) {
+		const isMathFn = this._isMathFunction();
+		let leadingValue: nodes.Node | null = null;
+		const featureName = this.try(() => {
+			const name = this._parseMediaFeatureName();
+			if (name && isMathFn && name.type === nodes.NodeType.Identifier && !this.hasWhitespace() && this.peek(TokenType.ParenthesisL)) {
+				return null;
+			}
+			return name;
+		});
+		if (isMathFn && featureName && featureName.type === nodes.NodeType.Function && !featureName.isErroneous(true)) {
+			leadingValue = this._parseRatio(featureName);
+		}
+
+		if (!leadingValue && node.addChild(featureName)) {
 			if (this.accept(TokenType.Colon)) {
 				if (!node.addChild(this._parseMediaFeatureValue())) {
 					return this.finish(node, ParseError.TermExpected, [], resyncStopToken);
@@ -1274,16 +1330,17 @@ export class Parser {
 			} else {
 				// <mf-boolean> = <mf-name>
 			}
-		} else if (node.addChild(this._parseMediaFeatureValue())) {
+		} else if (node.addChild(leadingValue || this._parseMediaFeatureValue(isMathFn))) {
+			const valueResync = isMathFn ? undefined : resyncStopToken;
 			if (!this._parseMediaFeatureRangeOperator()) {
-				return this.finish(node, ParseError.OperatorExpected, [], resyncStopToken);
+				return this.finish(node, ParseError.OperatorExpected, undefined, valueResync);
 			}
 			if (!node.addChild(this._parseMediaFeatureName())) {
-				return this.finish(node, ParseError.IdentifierExpected, [], resyncStopToken);
+				return this.finish(node, ParseError.IdentifierExpected, undefined, valueResync);
 			}
 			if (this._parseMediaFeatureRangeOperator()) {
-				if (!node.addChild(this._parseMediaFeatureValue())) {
-					return this.finish(node, ParseError.TermExpected, [], resyncStopToken);
+				if (!node.addChild(this._parseMediaFeatureValue(isMathFn))) {
+					return this.finish(node, ParseError.TermExpected, undefined, valueResync);
 				}
 			}
 		} else {
@@ -1308,8 +1365,20 @@ export class Parser {
 		return this._parseIdent();
 	}
 
-	public _parseMediaFeatureValue(): nodes.Node | null {
-		return this._parseRatio() || this._parseTermExpression();
+	public _parseMediaFeatureValue(recoverMath = false): nodes.Node | null {
+		const isMathFn = this._isMathFunction();
+		const pos = recoverMath && isMathFn ? this.mark() : undefined;
+		const term = this._parseTermExpression();
+		if (!term) {
+			return null;
+		}
+		if (pos && term.type === nodes.NodeType.Function && term.isErroneous(true)) {
+			this._recoverFunction(pos);
+		}
+		if (term.type === nodes.NodeType.NumericValue || (isMathFn && term.type === nodes.NodeType.Function && !term.isErroneous(true))) {
+			return this._parseRatio(term) || term;
+		}
+		return term;
 	}
 
 	public _parseScope(): nodes.Node | null {

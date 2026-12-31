@@ -160,6 +160,8 @@ suite('CSS - Parser', () => {
 		assertNode(`@container scroll-state(scrollable: y) { }`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container my-container scroll-state(scrollable: y) and style(--responsive: true) { }`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container card (inline-size > 30em), my-container scroll-state(stuck: top) { }`, parser, parser._parseStylesheet.bind(parser));
+		assertNode(`@container (aspect-ratio: calc(16) / 9) { }`, parser, parser._parseStylesheet.bind(parser));
+		assertNode(`@container (calc(16) / calc(9) <= aspect-ratio) { }`, parser, parser._parseStylesheet.bind(parser));
 	});
 
 	test('@starting-style', function () {
@@ -238,12 +240,31 @@ suite('CSS - Parser', () => {
 		assertNode('@media (400px <= width <= 700px) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media (400px >= width >= 700px) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media screen and (750px <= width < 900px) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: calc(16) / 9) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: 16 / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: calc(16) / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: min(16, 32) / max(9, 10)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (calc(16) / 9 < aspect-ratio) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio > calc(16) / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (calc(4) / 3 <= aspect-ratio <= calc(16) / 9) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media screen and (aspect-ratio > calc(sign(17px - 1rem) * 59) / calc(79 * sign(17px - 1rem))) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: 16 / calc(if(media((color)): 4; else: 3))) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (calc(100px + 20px) < width) { }', parser, parser._parseMedia.bind(parser));
 		assertError('@media somename othername2 { }', parser, parser._parseMedia.bind(parser), ParseError.LeftCurlyExpected);
 		assertError('@media not, screen { }', parser, parser._parseMedia.bind(parser), ParseError.MediaQueryExpected);
 		assertError('@media not screen and foo { }', parser, parser._parseMedia.bind(parser), ParseError.LeftParenthesisExpected);
 		assertError('@media not screen and () { }', parser, parser._parseMedia.bind(parser), ParseError.IdentifierExpected);
 		assertError('@media not screen and (color:) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
 		assertError('@media not screen and (color:#234567 { }', parser, parser._parseMedia.bind(parser), ParseError.RightParenthesisExpected);
+		assertError('@media (aspect-ratio: calc(16) / ) { }', parser, parser._parseMedia.bind(parser), ParseError.NumberExpected);
+		assertError('@media (aspect-ratio: calc(16) / foo) { }', parser, parser._parseMedia.bind(parser), ParseError.NumberExpected);
+		assertError('@media (aspect-ratio: calc(16 + ) / 9) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
+		assertError('@media (aspect-ratio: 16 / calc(9 + )) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
+		assertError('@media (calc(16 + ) / 9 < aspect-ratio) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
+		assertError('@media (calc(16) / < aspect-ratio) { }', parser, parser._parseMedia.bind(parser), ParseError.NumberExpected);
+		assertError('@media (calc(16) / 9) { }', parser, parser._parseMedia.bind(parser), ParseError.OperatorExpected);
+		assertError('@media (aspect-ratio: url(foo) / 9) { }', parser, parser._parseMedia.bind(parser), ParseError.RightParenthesisExpected);
+		assertError('@media (url(foo) < bar) { }', parser, parser._parseMedia.bind(parser), ParseError.RightParenthesisExpected);
 	});
 
 	test('media_list', function () {
@@ -712,6 +733,37 @@ suite('CSS - Parser', () => {
 		assertType("calc(var(--x) * 2 / 3)", parser, nodes.NodeType.Identifier, parser._parseExpr.bind(parser));;
 		assertType("calc(-1 * var(--x) + 1 * 2)", parser, nodes.NodeType.Identifier, parser._parseExpr.bind(parser));;
 		assertType("calc((100% - var(--x)) * 2 / 3)", parser, nodes.NodeType.Identifier, parser._parseExpr.bind(parser));;
+	});
+
+	test('@media and @container ratio recovery', function () {
+		const parser = new Parser();
+		assertNode('calc(16) / calc(9)', parser, parser._parseRatio.bind(parser));
+		const ls = getCSSLanguageService();
+		for (const input of [
+			'@media (calc(16) / 9 { .a { color: red; } } .b { color: blue; }',
+			'@container (calc(16) / 9 { .a { color: red; } } .b { color: blue; }',
+			'@media (aspect-ratio / calc(9)) { .a { color: red; } } .b { color: blue; }',
+			'@media (1 < calc(2)) { .a { color: red; } } .b { color: blue; }',
+			'@media (calc(16) / calc(9 + *) < aspect-ratio) { .a { color: red; } } .b { color: blue; }',
+			'@media (calc(16) / calc(9 + (* 2)) < aspect-ratio) { .a { color: red; } } .b { color: blue; }',
+			'@container (calc(16) / url(9) < aspect-ratio) { .a { color: red; } } .b { color: blue; }',
+			'@media (aspect-ratio: calc(16) / if()) { .a { color: red; } } .b { color: blue; }',
+			'@container (aspect-ratio: 16 / calc(if())) { .a { color: red; } } .b { color: blue; }',
+			'@import "x.css" (width > = calc(1px); .a { color: red; } .b { color: blue; }',
+			'@import "layout.css" (width: calc(1 + ((*) + 2)); .a { color: red; } .b { color: blue; }',
+		]) {
+			const document = TextDocument.create('test://test/test.css', 'css', 0, input);
+			const stylesheet = ls.parseStylesheet(document) as nodes.Stylesheet;
+			const selectors: string[] = [];
+			stylesheet.accept(node => {
+				if (node.type === nodes.NodeType.Ruleset) {
+					selectors.push((node as nodes.RuleSet).getSelectors().getText());
+				}
+				return true;
+			});
+			assert.deepStrictEqual(selectors, ['.a', '.b'], input);
+			assert.ok(ls.doValidation(document, stylesheet).length > 0, input);
+		}
 	});
 
 });
