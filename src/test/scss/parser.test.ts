@@ -383,6 +383,7 @@ suite('SCSS - Parser', () => {
 		assertNode(`.item-icon { @container (max-height: 100px) { .item-icon { display: none;  } } }`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`:root { @container (max-height: 100px) { display: none;} }`, parser, parser._parseStylesheet.bind(parser));
 		assertNode(`@container my-container scroll-state(scrollable: y) { .item-icon { display: none; } }`, parser, parser._parseStylesheet.bind(parser));
+		assertNode(`@container (calc(16) / calc(9) <= aspect-ratio) { }`, parser, parser._parseStylesheet.bind(parser));
 	});
 
 	test('@use', function () {
@@ -457,6 +458,12 @@ suite('SCSS - Parser', () => {
 		assertNode('@media (max-width: 760px) { + div { display: block; } }', parser, parser._parseStylesheet.bind(parser));
 		assertNode('@media (height <= 600px) { }', parser, parser._parseMedia.bind(parser));
 		assertNode('@media (height >= 600px) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: calc(16) / 9) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio: 16 / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (calc(16) / 9 < aspect-ratio) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (aspect-ratio > calc(16) / calc(9)) { }', parser, parser._parseMedia.bind(parser));
+		assertNode('@media (calc(4) / 3 <= aspect-ratio <= calc(16) / 9) { }', parser, parser._parseMedia.bind(parser));
+		assertError('@media (calc(16 + ) / 9 < aspect-ratio) { }', parser, parser._parseMedia.bind(parser), ParseError.TermExpected);
 
 		assertNode('@media #{layout.$media} and ($feature: $value)  {}', parser, parser._parseStylesheet.bind(parser));
 		assertNode('@media #{$media} and (layout.$feature: $value)  {}', parser, parser._parseStylesheet.bind(parser));
