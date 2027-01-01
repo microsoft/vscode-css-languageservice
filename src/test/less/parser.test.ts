@@ -322,6 +322,18 @@ suite('LESS - Parser', () => {
 		assertNode('.my-element:not(.prefix-@{sub-element}) { }', parser, parser._parseStylesheet.bind(parser));
 		assertNode('.-@{color} { }', parser, parser._parseStylesheet.bind(parser));
 		assertNode('.--@{color} { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.@{prefix}-500px:before { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.col-@{n}5, #col-@{n}-5x .b { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.col-@{a}-5-@{b}6px { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a { &-@{n}5 { } }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a:@{state} { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a { &:@{state}:focus { } }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a:@{name}-child(2n+1) { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a:nth-@{name}(2n+1) { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a:not(:@{state}) { }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.a::-@{vendor}-placeholder { }', parser, parser._parseStylesheet.bind(parser));
+		assertError('.@{name} 5 { }', parser, parser._parseStylesheet.bind(parser), ParseError.LeftCurlyExpected);
+		assertError('.a:@{state { }', parser, parser._parseStylesheet.bind(parser), ParseError.RightCurlyExpected);
 		assertNoNode('@', parser, parser._parseInterpolation.bind(parser));
 		assertNode('.px2rem(@name, @px) { @{name}: @px / @basesize; }', parser, parser._parseStylesheet.bind(parser));
 		assertError('@{', parser, parser._parseInterpolation.bind(parser), ParseError.IdentifierExpected);

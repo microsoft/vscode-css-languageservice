@@ -47,6 +47,7 @@ suite('LESS - Symbols', () => {
 		assertHighlights(ls, '@var1: 1; ls { @var2: /**/@var1; }', '/**/', 2, 1, '@var1');
 		assertHighlights(ls, 'r1 { @var1: 1; p1: @var1;} r2,r3 { @var1: 1; p1: /**/@var1 + @var1;}', '/**/', 3, 1, '@var1');
 		assertHighlights(ls, '.r1 { r1: 1em; } r2 { r1: 2em; /**/.r1;}', '/**/', 2, 1, '.r1');
+		assertHighlights(ls, '.disabled { } .r1:disabled { }', '.r1:', 1, 0, 'disabled');
 		assertHighlights(ls, '.r1(@p1) { r1: @p1; } r2 { r1: 2em; /**/.r1(2px); }', '/**/', 2, 1, '.r1');
 		assertHighlights(ls, '/**/.r1(@p1) { r1: @p1; } r2 { r1: 2em; .r1(2px); }', '/**/', 2, 1, '.r1');
 		assertHighlights(ls, '@p1 : 1; .r1(@p1) { r1: /**/@p1; }', '/**/', 2, 1, '@p1');
