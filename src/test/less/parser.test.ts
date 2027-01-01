@@ -163,6 +163,10 @@ suite('LESS - Parser', () => {
 		const parser = new LESSParser();
 		assertNode('@keyframes foo { from { top: 0; } 50%, 75% { top: 5px; } to { top: 10px; } }', parser, parser._parseKeyframe.bind(parser));
 		assertNode('@keyframes foo { @detached(); }', parser, parser._parseKeyframe.bind(parser));
+		assertNode('@keyframes @name { from { top: 0; } }', parser, parser._parseKeyframe.bind(parser));
+		assertNode('@keyframes @{name} { from { top: 0; } }', parser, parser._parseKeyframe.bind(parser));
+		assertNode('@keyframes ~"@{prefix}-foo" { from { top: 0; } }', parser, parser._parseKeyframe.bind(parser));
+		assertNode('@-webkit-keyframes ~\'foo\' { from { top: 0; } }', parser, parser._parseKeyframe.bind(parser));
 		assertNode('@keyframes foo { each(@steps, { @{value} { width: @value; } }); }', parser, parser._parseKeyframe.bind(parser)); // microsoft/vscode#149193
 		assertNode('@keyframes foo { each(@steps, { @{value} { width: @value; } }) }', parser, parser._parseKeyframe.bind(parser));
 		assertNode('@keyframes foo { each(@list, .(@v, @k, @i) { @{k} { width: @v; } }); }', parser, parser._parseKeyframe.bind(parser));
@@ -171,6 +175,7 @@ suite('LESS - Parser', () => {
 		assertNode('@keyframes foo { #ns > .frames(10px) }', parser, parser._parseKeyframe.bind(parser));
 		assertNode('.a { @keyframes foo { each(@steps, { @{value} { width: @value; } }); } }', parser, parser._parseStylesheet.bind(parser));
 		assertError('@keyframes foo { from }', parser, parser._parseKeyframe.bind(parser), ParseError.LeftCurlyExpected);
+		assertError('@keyframes ~foo { from { top: 0; } }', parser, parser._parseKeyframe.bind(parser), ParseError.TermExpected);
 		assertError('@keyframes foo { each(@steps, { } }', parser, parser._parseKeyframe.bind(parser), ParseError.RightParenthesisExpected);
 	});
 

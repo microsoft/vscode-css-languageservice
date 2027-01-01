@@ -51,6 +51,7 @@ suite('LESS - Symbols', () => {
 		assertHighlights(ls, '/**/.r1(@p1) { r1: @p1; } r2 { r1: 2em; .r1(2px); }', '/**/', 2, 1, '.r1');
 		assertHighlights(ls, '@p1 : 1; .r1(@p1) { r1: /**/@p1; }', '/**/', 2, 1, '@p1');
 		assertHighlights(ls, '/**/@p1 : 1; .r1(@p1) { r1: @p1; }', '/**/', 1, 1, '@p1');
+		assertHighlights(ls, '@keyframes /**/~"@{p}-a" { } .r1 { animation-name: ~"@{p}-a"; }', '/**/', 2, 1, '~"@{p}-a"');
 		assertHighlights(ls, '@p1 : 1; .r1(/**/@p1) { r1: @p1; }', '/**/', 2, 1, '@p1');
 	});
 
