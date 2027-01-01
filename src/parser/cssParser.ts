@@ -1943,10 +1943,14 @@ export class Parser {
 		}
 		// optional, support ::
 		this.accept(TokenType.Colon);
-		if (this.hasWhitespace() || !node.addChild(this._parseIdent())) {
+		if (this.hasWhitespace() || !node.addChild(this._parsePseudoName())) {
 			return this.finish(node, ParseError.IdentifierExpected);
 		}
 		return this.finish(node);
+	}
+
+	public _parsePseudoName(): nodes.Node | null {
+		return this._parseIdent();
 	}
 
 	public _tryParsePrio(): nodes.Node | null {

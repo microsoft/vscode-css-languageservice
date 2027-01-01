@@ -474,7 +474,8 @@ export class LESSParser extends cssParser.Parser {
 		while (
 			accept() ||
 			node.addChild(this._parseInterpolation() ||
-				this.try(indentInterpolation))
+				this.try(indentInterpolation)) ||
+			(hasContent && this.acceptRegexp(/^[\w-]/)) // digits after an interpolation, e.g. `@{name}-500px`
 		) {
 			hasContent = true;
 			if (this.hasWhitespace()) {
@@ -574,6 +575,17 @@ export class LESSParser extends cssParser.Parser {
 		}
 		this.restoreAtMark(mark);
 		return super._parsePseudo();
+	}
+
+	public _parsePseudoName(): nodes.Node | null {
+		const mark = this.mark();
+		const node = super._parsePseudoName();
+		if (node && (this.hasWhitespace() || !this.peekDelim('@'))) {
+			return node;
+		}
+		// interpolated name, e.g. `:@{state}` or `:nth-@{name}(2)`
+		this.restoreAtMark(mark);
+		return this._parseSelectorIdent();
 	}
 
 	public _parseExtend(): nodes.Node | null {
