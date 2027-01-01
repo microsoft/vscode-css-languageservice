@@ -651,12 +651,12 @@ export class LESSParser extends cssParser.Parser {
 
 		if (this.accept(TokenType.ParenthesisL)) {
 			hasArguments = true;
-			if (node.getArguments().addChild(this._parseMixinArgument())) {
+			if (node.getArguments().addChild(this._parseMixinArgument(true))) {
 				while (this.accept(TokenType.Comma) || this.accept(TokenType.SemiColon)) {
 					if (this.peek(TokenType.ParenthesisR)) {
 						break;
 					}
-					if (!node.getArguments().addChild(this._parseMixinArgument())) {
+					if (!node.getArguments().addChild(this._parseMixinArgument(true))) {
 						return this.finish(node, ParseError.ExpressionExpected);
 					}
 				}
@@ -684,17 +684,20 @@ export class LESSParser extends cssParser.Parser {
 		return this.finish(node);
 	}
 
-	public _parseMixinArgument(): nodes.Node | null {
+	public _parseMixinArgument(allowExpansion = false): nodes.Node | null {
 		// [variableName ':'] expression | variableName '...'
 		const node = <nodes.FunctionArgument>this.create(nodes.FunctionArgument);
 
 		const pos = this.mark();
 		const argument = this._parseVariable();
 		if (argument) {
-			if (!this.accept(TokenType.Colon)) {
-				this.restoreAtMark(pos);
-			} else {
+			if (this.accept(TokenType.Colon)) {
 				node.setIdentifier(argument);
+			} else if (allowExpansion && this.accept(lessScanner.Ellipsis)) {
+				node.setValue(argument);
+				return this.finish(node);
+			} else {
+				this.restoreAtMark(pos);
 			}
 		}
 
@@ -709,17 +712,6 @@ export class LESSParser extends cssParser.Parser {
 
 		const node = <nodes.FunctionParameter>this.create(nodes.FunctionParameter);
 
-		// special rest variable: @rest...
-		if (this.peekKeyword('@rest')) {
-			const restNode = this.create(nodes.Node);
-			this.consumeToken();
-			if (!this.accept(lessScanner.Ellipsis)) {
-				return this.finish(node, ParseError.DotExpected, [], [TokenType.Comma, TokenType.ParenthesisR]);
-			}
-			node.setIdentifier(this.finish(restNode));
-			return this.finish(node);
-		}
-
 		// special const args: ...
 		if (this.peek(lessScanner.Ellipsis)) {
 			const varargsNode = this.create(nodes.Node);
@@ -731,6 +723,13 @@ export class LESSParser extends cssParser.Parser {
 		let hasContent = false;
 		// default variable declaration: @param: 12 or @name
 		if (node.setIdentifier(this._parseVariable())) {
+			// rest variable: @name...
+			if (this.accept(lessScanner.Ellipsis)) {
+				return this.finish(node);
+			}
+			if (this.peekDelim('.')) { // incomplete ellipsis
+				return this.finish(node, ParseError.DotExpected, [], [TokenType.Comma, TokenType.SemiColon, TokenType.ParenthesisR]);
+			}
 			this.accept(TokenType.Colon);
 			hasContent = true;
 		}
@@ -750,7 +749,7 @@ export class LESSParser extends cssParser.Parser {
 		if (!node.getConditions().addChild(this._parseGuardCondition())) {
 			return <nodes.LessGuard>this.finish(node, ParseError.ConditionExpected);
 		}
-		while (this.acceptIdent('and') || this.accept(TokenType.Comma)) {
+		while (this.acceptIdent('and') || this.acceptIdent('or') || this.accept(TokenType.Comma)) {
 			if (!node.getConditions().addChild(this._parseGuardCondition())) {
 				return <nodes.LessGuard>this.finish(node, ParseError.ConditionExpected);
 			}
