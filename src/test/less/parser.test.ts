@@ -91,7 +91,12 @@ suite('LESS - Parser', () => {
 		assertNode('.mixin (@a) when (isnumber(@a)) and (@a > 0) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
 		assertNode('.mixin (@b) when not (@rules[@b] >= 0) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
 		assertNode('.mixin (@b) when not (@b > 0) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
+		assertNode('.mixin (@a) when (@a > 10) or (@a < -10) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
+		assertNode('.mixin (@a) when (default()) or not (@a > 0) and (@a < 10), (@a = 20) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
 		assertNode('.mixin (@a, @rest...) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
+		assertNode('.mixin (@shadows...) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
+		assertNode('.mixin (@a: 1; @tail...) when (default()) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
+		assertNode('.mixin (@rest, @b) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
 		assertNode('.mixin (@a) when (lightness(@a) >= 50%) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
 		assertNode('.class(@color-list, @i: 1) when (@i <= @list-length) and (@list-length > 1) { }', parser, parser._tryParseMixinDeclaration.bind(parser));
 		assertNode('#color() { }', parser, parser._tryParseMixinDeclaration.bind(parser));
@@ -115,6 +120,10 @@ suite('LESS - Parser', () => {
 		assertNode('#bundle.button', parser, parser._tryParseMixinReference.bind(parser));
 		assertNode('#bundle #inner #button(1)', parser, parser._tryParseMixinReference.bind(parser));
 		assertNode('.mixin(#008000;)', parser, parser._tryParseMixinReference.bind(parser));
+		assertNode('.mixin(@list...)', parser, parser._tryParseMixinReference.bind(parser));
+		assertNode('.mixin(0, @list...)', parser, parser._tryParseMixinReference.bind(parser));
+		assertNode('.mixin(@list...; 3)', parser, parser._tryParseMixinReference.bind(parser));
+		assertNode('.mixin($prop...)', parser, parser._tryParseMixinReference.bind(parser));
 		assertNode('.mixin ()', parser, parser._tryParseMixinReference.bind(parser));
 		assertError('.mixin(#008000;;)', parser, parser._tryParseMixinReference.bind(parser), ParseError.ExpressionExpected);
 	});
@@ -140,6 +149,10 @@ suite('LESS - Parser', () => {
 		assertNode('@const: value', parser, parser._parseMixinParameter.bind(parser));
 		assertNode('@const', parser, parser._parseMixinParameter.bind(parser));
 		assertNode('@rest...', parser, parser._parseMixinParameter.bind(parser));
+		assertNode('@args...', parser, parser._parseMixinParameter.bind(parser));
+		assertNode('@rest', parser, parser._parseMixinParameter.bind(parser));
+		assertNode('@rest: value', parser, parser._parseMixinParameter.bind(parser));
+		assertError('@args..', parser, parser._parseMixinParameter.bind(parser), ParseError.DotExpected);
 		assertNode('...', parser, parser._parseMixinParameter.bind(parser));
 		assertNode('value', parser, parser._parseMixinParameter.bind(parser));
 		assertNode('"string"', parser, parser._parseMixinParameter.bind(parser));
@@ -157,6 +170,7 @@ suite('LESS - Parser', () => {
 
 		assertNode('each(@list, .(@v) { prop: @v });', parser, parser._parseStylesheet.bind(parser));
 		assertNode('each(@list, #(@v) { prop: @v });', parser, parser._parseStylesheet.bind(parser));
+		assertError('rgb(@list...)', parser, parser._parseFunction.bind(parser), ParseError.RightParenthesisExpected);
 	});
 
 	test('Keyframe', function () {
@@ -347,6 +361,9 @@ suite('LESS - Parser', () => {
 		assertNode('button when (@my-option = true) { color: white; }', parser, parser._parseStylesheet.bind(parser));
 		assertNode('.something .other when (@my-option = true) { color: white; }', parser, parser._parseStylesheet.bind(parser));
 		assertNode('& when (@my-option = true) { button { color: white; } }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.selector when (@a = 1) or (@b = 2) { color: white; }', parser, parser._parseStylesheet.bind(parser));
+		assertNode('.selector { & when (@a = 1) or not (@b = 2) { color: white; } }', parser, parser._parseStylesheet.bind(parser));
+		assertError('.selector when (@a = 1) or { }', parser, parser._parseStylesheet.bind(parser), ParseError.ConditionExpected);
 	});
 
 	test('Merge', function () {
